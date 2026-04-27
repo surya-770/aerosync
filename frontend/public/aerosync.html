@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AEROSYNC — Intelligent Airport Coordination</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+:root{
+  --navy:#0A0F1E;
+  --navy-2:#0E1528;
+  --navy-3:#141C33;
+  --navy-4:#1B2440;
+  --blue:#0066FF;
+  --blue-bright:#3D8BFF;
+  --amber:#FFB300;
+  --red:#FF2D55;
+  --green:#00C853;
+  --purple:#A855F7;
+  --orange:#FF7A00;
+  --text:#E8ECF5;
+  --text-dim:#8A93AB;
+  --text-faint:#5A6280;
+  --border:rgba(255,255,255,0.08);
+  --border-2:rgba(255,255,255,0.14);
+  --glass:rgba(255,255,255,0.04);
+  --glass-2:rgba(255,255,255,0.07);
+  --shadow-glow:0 0 40px rgba(0,102,255,0.25);
+  --shadow-red:0 0 30px rgba(255,45,85,0.45);
+  --shadow-amber:0 0 24px rgba(255,179,0,0.4);
+  --r-sm:8px; --r-md:14px; --r-lg:20px; --r-xl:28px;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --sans:'Space Grotesk',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+html,body{background:var(--navy);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+body{
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(0,102,255,0.12), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(168,85,247,0.08), transparent 60%),
+    var(--navy);
+  position:relative;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse at 50% 50%, black 30%, transparent 80%);
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;color:inherit}
+::selection{background:rgba(0,102,255,0.4);color:#fff}
+
+/* ============ TOP ROLE SELECTOR ============ */
+.role-bar{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;
+  background:rgba(10,15,30,0.72);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--border);
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{
+  width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(135deg,var(--blue),#0040AA);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:var(--shadow-glow);position:relative;overflow:hidden;
+}
+.brand-mark::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,0.4),transparent 50%)}
+.brand-mark i{color:#fff;font-size:16px;z-index:1}
+.brand-name{font-weight:700;letter-spacing:0.18em;font-size:15px}
+.brand-sub{font-family:var(--mono);font-size:10px;color:var(--text-dim);letter-spacing:0.2em}
+
+.role-tabs{display:flex;gap:6px;background:var(--glass);border:1px solid var(--border);padding:4px;border-radius:14px}
+.role-tab{
+  padding:10px 18px;font-size:12px;font-weight:600;letter-spacing:0.12em;
+  border-radius:10px;color:var(--text-dim);transition:color .25s, background .25s;
+  display:flex;align-items:center;gap:8px;
+}
+.role-tab i{font-size:11px}
+.role-tab:hover{color:var(--text)}
+.role-tab.active{background:linear-gradient(135deg,rgba(0,102,255,0.25),rgba(0,102,255,0.08));color:#fff;box-shadow:inset 0 0 0 1px rgba(0,102,255,0.4)}
+
+.top-status{display:flex;align-items:center;gap:18px;font-family:var(--mono);font-size:11px;color:var(--text-dim)}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+
+/* ============ STAGE ============ */
+.stage{padding-top:72px;min-height:100vh;position:relative;z-index:1}
+.view{display:none;animation:fadeIn .5s ease both}
+.view.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ============ MOBILE FRAME (Passenger / Staff) ============ */
+.mobile-stage{
+  display:flex;justify-content:center;align-items:flex-start;
+  padding:32px 20px 60px;gap:32px;flex-wrap:wrap;
+}
+.phone{
+  width:390px;height:820px;
+  background:var(--navy-2);
+  border-radius:42px;
+  border:1px solid var(--border-2);
+  box-shadow:0 30px 80px rgba(0,0,0,0.6), inset 0 0 0 6px #050813;
+  position:relative;overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.phone::before{
+  content:"";position:absolute;top:14px;left:50%;transform:translateX(-50%);
+  width:108px;height:28px;background:#000;border-radius:18px;z-index:50;
+}
+.status-bar{
+  height:44px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;font-family:var(--mono);font-size:12px;color:var(--text);font-weight:600;
+  flex-shrink:0;
+}
+.status-bar i{font-size:11px;margin-left:6px}
+.phone-content{flex:1;overflow-y:auto;padding-bottom:80px;scrollbar-width:thin}
+.phone-content::-webkit-scrollbar{width:4px}
+.phone-content::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:4px}
+
+.bottom-nav{
+  position:absolute;bottom:0;left:0;right:0;
+  height:74px;display:flex;align-items:center;justify-content:space-around;
+  background:rgba(14,21,40,0.92);backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);padding:0 8px 12px;
+}
+.nav-btn{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  font-size:9.5px;font-weight:600;letter-spacing:0.06em;
+  color:var(--text-faint);transition:color .2s;padding:6px 8px;border-radius:12px;
+  flex:1;min-width:0;
+}
+.nav-btn i{font-size:18px}
+.nav-btn.active{color:var(--blue-bright)}
+.nav-btn.active i{filter:drop-shadow(0 0 8px var(--blue))}
+.nav-btn:hover{color:var(--text)}
+
+/* Side panel for phones */
+.demo-panel{
+  width:300px;background:var(--glass);border:1px solid var(--border);
+  border-radius:var(--r-lg);padding:22px;align-self:flex-start;
+  position:sticky;top:96px;
+}
+.demo-panel h3{font-size:11px;letter-spacing:0.22em;color:var(--text-dim);font-weight:600;margin-bottom:16px;font-family:var(--mono)}
+.demo-btn{
+  width:100%;padding:12px 14px;margin-bottom:8px;
+  background:var(--glass-2);border:1px solid var(--border);
+  border-radius:12px;font-size:12px;font-weight:500;text-align:left;
+  display:flex;align-items:center;gap:10px;transition:all .2s;color:var(--text);
+}
+.demo-btn:hover{border-color:var(--blue);background:rgba(0,102,255,0.1);transform:translateX(2px)}
+.demo-btn i{width:14px;color:var(--blue-bright)}
+.demo-btn.danger i{color:var(--red)}
+.demo-btn.warn i{color:var(--amber)}
+.demo-btn.purple i{color:var(--purple)}
+
+/* ============ PASSENGER APP ============ */
+.p-onboard{display:flex;flex-direction:column;height:100%;padding:20px 22px}
+.p-onboard.hidden{display:none}
+.onboard-hero{margin-top:16px;margin-bottom:24px}
+.onboard-hero h1{font-size:32px;font-weight:700;letter-spacing:-0.02em;line-height:1.05}
+.onboard-hero .accent{color:var(--blue-bright);background:linear-gradient(120deg,var(--blue-bright),#7BB1FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.onboard-hero p{color:var(--text-dim);font-size:13px;margin-top:8px;line-height:1.5}
+
+.onboard-tabs{display:flex;gap:4px;background:var(--glass);border:1px solid var(--border);padding:4px;border-radius:12px;margin-bottom:18px}
+.onboard-tabs .ot{flex:1;padding:10px;font-size:11px;font-weight:600;color:var(--text-dim);border-radius:9px;transition:all .25s;letter-spacing:0.04em}
+.onboard-tabs .ot.active{background:rgba(0,102,255,0.18);color:#fff;box-shadow:inset 0 0 0 1px rgba(0,102,255,0.4)}
+
+.qr-box{
+  margin:8px auto 18px;width:200px;height:200px;border-radius:18px;
+  background:linear-gradient(135deg,#0E1528,#1B2440);
+  border:1px dashed var(--border-2);
+  display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
+}
+.qr-box::before{
+  content:"";position:absolute;left:10%;right:10%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--blue-bright),transparent);
+  box-shadow:0 0 12px var(--blue-bright);
+  animation:scanline 2.4s linear infinite;
+}
+@keyframes scanline{0%{top:12%}50%{top:88%}100%{top:12%}}
+.qr-box i{font-size:64px;color:var(--text-faint)}
+.qr-corners::before,.qr-corners::after,.qr-corners > i::before,.qr-corners > i::after{}
+.input-field{
+  width:100%;padding:14px 16px;margin-bottom:12px;
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:12px;font-size:14px;color:var(--text);
+  transition:border-color .2s;
+}
+.input-field:focus{outline:none;border-color:var(--blue-bright);box-shadow:0 0 0 3px rgba(0,102,255,0.15)}
+.input-field::placeholder{color:var(--text-faint)}
+.lang-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;margin-bottom:18px}
+.lang-chip{
+  padding:7px 12px;font-size:11px;background:var(--glass);border:1px solid var(--border);
+  border-radius:20px;cursor:pointer;transition:all .2s;font-weight:500;
+}
+.lang-chip:hover{border-color:var(--border-2)}
+.lang-chip.active{background:rgba(0,102,255,0.2);border-color:var(--blue);color:#fff}
+
+.btn-primary{
+  width:100%;padding:15px;background:linear-gradient(135deg,var(--blue),#0040AA);
+  border-radius:14px;font-size:13px;font-weight:600;letter-spacing:0.1em;
+  color:#fff;transition:transform .2s, box-shadow .2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 30px rgba(0,102,255,0.4)}
+.btn-primary:active{transform:translateY(0)}
+.btn-secondary{
+  width:100%;padding:14px;background:var(--glass);border:1px solid var(--border-2);
+  border-radius:14px;font-size:13px;font-weight:600;color:var(--text);
+}
+.btn-secondary:hover{background:var(--glass-2)}
+
+/* Passenger Home */
+.p-home{padding:18px 18px 24px}
+.flight-card{
+  background:linear-gradient(135deg,rgba(0,102,255,0.18),rgba(0,102,255,0.04));
+  border:1px solid rgba(0,102,255,0.3);
+  border-radius:var(--r-lg);padding:18px;position:relative;overflow:hidden;
+}
+.flight-card::before{
+  content:"";position:absolute;right:-30px;top:-30px;width:140px;height:140px;
+  background:radial-gradient(circle,rgba(0,102,255,0.3),transparent 70%);
+}
+.flight-row{display:flex;justify-content:space-between;align-items:flex-start;position:relative;z-index:1}
+.flight-num{font-family:var(--mono);font-size:11px;color:var(--blue-bright);letter-spacing:0.18em;font-weight:600}
+.flight-status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:rgba(255,179,0,0.15);border:1px solid rgba(255,179,0,0.4);border-radius:20px;font-size:10px;font-weight:600;color:var(--amber)}
+.flight-status .dot{width:6px;height:6px;background:var(--amber);border-radius:50%;animation:pulse 1.4s infinite}
+.flight-route{display:flex;align-items:center;gap:14px;margin-top:14px;position:relative;z-index:1}
+.flight-city{flex:1}
+.flight-city .code{font-size:28px;font-weight:700;letter-spacing:-0.02em}
+.flight-city .name{font-size:10px;color:var(--text-dim);letter-spacing:0.1em;text-transform:uppercase}
+.flight-line{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--blue-bright),transparent);position:relative}
+.flight-line i{position:absolute;top:-7px;left:50%;transform:translateX(-50%);color:var(--blue-bright);font-size:14px}
+.flight-meta{display:flex;justify-content:space-between;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);position:relative;z-index:1}
+.flight-meta .item{flex:1}
+.flight-meta .label{font-size:9px;color:var(--text-dim);letter-spacing:0.16em;text-transform:uppercase}
+.flight-meta .val{font-size:14px;font-weight:600;margin-top:2px;font-family:var(--mono)}
+
+.section-title{
+  font-size:10px;letter-spacing:0.22em;color:var(--text-dim);font-weight:600;
+  margin:22px 4px 10px;font-family:var(--mono);display:flex;align-items:center;justify-content:space-between;
+}
+.section-title .badge{background:var(--glass-2);padding:3px 8px;border-radius:10px;font-size:9px}
+
+.mini-map{
+  height:140px;border-radius:var(--r-md);
+  background:linear-gradient(135deg,#0E1528,#141C33);
+  border:1px solid var(--border);position:relative;overflow:hidden;
+}
+.mini-map svg{width:100%;height:100%}
+.you-dot{
+  position:absolute;width:14px;height:14px;border-radius:50%;
+  background:var(--blue-bright);box-shadow:0 0 0 4px rgba(0,102,255,0.3),0 0 20px var(--blue-bright);
+  animation:pulse 1.6s infinite;
+}
+
+.alert-strip{display:flex;flex-direction:column;gap:8px}
+.alert-card{
+  background:var(--glass);border:1px solid var(--border);border-left:3px solid var(--blue);
+  border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;
+  transition:transform .2s;
+}
+.alert-card:hover{transform:translateX(2px)}
+.alert-card.medical{border-left-color:var(--red)}
+.alert-card.security{border-left-color:var(--orange)}
+.alert-card.congestion{border-left-color:var(--amber)}
+.alert-card.flight{border-left-color:var(--blue)}
+.alert-card.child{border-left-color:var(--purple)}
+.alert-icon{
+  width:32px;height:32px;border-radius:9px;
+  background:rgba(0,102,255,0.15);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  color:var(--blue-bright);
+}
+.alert-card.medical .alert-icon{background:rgba(255,45,85,0.15);color:var(--red)}
+.alert-card.security .alert-icon{background:rgba(255,122,0,0.15);color:var(--orange)}
+.alert-card.congestion .alert-icon{background:rgba(255,179,0,0.15);color:var(--amber)}
+.alert-card.child .alert-icon{background:rgba(168,85,247,0.15);color:var(--purple)}
+.alert-body{flex:1;min-width:0}
+.alert-title{font-size:13px;font-weight:600;line-height:1.3}
+.alert-meta{font-size:10.5px;color:var(--text-dim);margin-top:3px;font-family:var(--mono);display:flex;gap:10px;flex-wrap:wrap}
+.alert-meta .lang{padding:1px 6px;background:var(--glass-2);border-radius:8px;font-size:9px;letter-spacing:0.08em}
+
+.ticker{
+  margin-top:14px;background:var(--glass);border:1px solid var(--border);
+  border-radius:12px;padding:10px 14px;overflow:hidden;position:relative;
+  display:flex;align-items:center;gap:10px;
+}
+.ticker .pin{width:6px;height:6px;background:var(--green);border-radius:50%;flex-shrink:0;box-shadow:0 0 8px var(--green);animation:pulse 1.4s infinite}
+.ticker-track{display:flex;gap:60px;animation:tickerScroll 30s linear infinite;white-space:nowrap;font-size:11px;color:var(--text-dim);font-family:var(--mono)}
+@keyframes tickerScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* PAGES inside phone */
+.page{padding:18px;display:none;animation:fadeIn .35s ease both}
+.page.active{display:block}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.page-title{font-size:18px;font-weight:700;letter-spacing:-0.01em}
+.page-back{width:32px;height:32px;border-radius:10px;background:var(--glass);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px}
+
+/* MedAlert SOS */
+.sos-screen{display:flex;flex-direction:column;align-items:center;padding:30px 22px;text-align:center}
+.sos-button{
+  width:220px;height:220px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,#FF5577,#C50028);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:#fff;font-weight:700;letter-spacing:0.2em;font-size:14px;
+  position:relative;cursor:pointer;
+  box-shadow:0 0 0 0 rgba(255,45,85,0.6),0 20px 60px rgba(255,45,85,0.5);
+  animation:sosPulse 1.8s infinite;
+}
+.sos-button i{font-size:46px;margin-bottom:10px}
+@keyframes sosPulse{
+  0%{box-shadow:0 0 0 0 rgba(255,45,85,0.6),0 20px 60px rgba(255,45,85,0.5)}
+  70%{box-shadow:0 0 0 30px rgba(255,45,85,0),0 20px 60px rgba(255,45,85,0.5)}
+  100%{box-shadow:0 0 0 0 rgba(255,45,85,0),0 20px 60px rgba(255,45,85,0.5)}
+}
+.sos-button:active{transform:scale(0.97)}
+.sos-help{margin-top:20px;color:var(--text-dim);font-size:12px;line-height:1.6;max-width:280px}
+
+.modal-overlay{
+  position:absolute;inset:0;background:rgba(5,8,19,0.85);backdrop-filter:blur(8px);
+  z-index:80;display:none;align-items:flex-end;animation:fadeIn .3s;
+}
+.modal-overlay.show{display:flex}
+.modal{
+  width:100%;background:var(--navy-3);border-top-left-radius:24px;border-top-right-radius:24px;
+  padding:24px 22px 30px;border-top:1px solid var(--border-2);animation:slideUp .35s ease both;
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
+.modal h3{font-size:18px;margin-bottom:6px}
+.modal p{color:var(--text-dim);font-size:12px;margin-bottom:16px}
+.modal-actions{display:flex;gap:8px;margin-top:14px}
+.modal-actions button{flex:1}
+
+.connecting{padding:60px 30px;text-align:center}
+.connecting .ring{
+  width:88px;height:88px;border-radius:50%;margin:0 auto 22px;
+  border:4px solid var(--border);border-top-color:var(--red);
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.help-eta{
+  margin-top:18px;padding:18px;border-radius:16px;
+  background:linear-gradient(135deg,rgba(0,200,83,0.18),rgba(0,200,83,0.04));
+  border:1px solid rgba(0,200,83,0.4);
+}
+.help-eta .label{font-size:10px;color:var(--green);letter-spacing:0.2em;font-weight:600}
+.help-eta .eta{font-family:var(--mono);font-size:42px;font-weight:600;margin:6px 0;color:#fff}
+.help-eta .sub{font-size:11px;color:var(--text-dim)}
+
+/* WayFinder */
+.wf-search{display:flex;gap:8px;align-items:center;padding:12px 14px;background:var(--glass);border:1px solid var(--border);border-radius:14px;margin-bottom:14px}
+.wf-search i{color:var(--text-dim);font-size:13px}
+.wf-search input{background:none;border:none;outline:none;flex:1;font-size:13px}
+.wf-eta{display:flex;justify-content:space-between;align-items:center;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}
+.wf-eta .v{font-family:var(--mono);font-size:24px;font-weight:600}
+.wf-eta .l{font-size:10px;color:var(--text-dim);letter-spacing:0.16em}
+.wf-map{height:280px;border-radius:16px;background:linear-gradient(135deg,#0E1528,#141C33);border:1px solid var(--border);position:relative;overflow:hidden}
+.wf-map svg{width:100%;height:100%}
+.wf-banner{margin-top:12px;padding:12px 14px;border-radius:12px;display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.4}
+.wf-banner.warn{background:rgba(255,179,0,0.12);border:1px solid rgba(255,179,0,0.4);color:#FFD789}
+.wf-banner.danger{background:rgba(255,45,85,0.15);border:1px solid rgba(255,45,85,0.5);color:#FFA0B5;animation:dangerPulse 1.5s infinite}
+@keyframes dangerPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,45,85,0)}50%{box-shadow:0 0 0 4px rgba(255,45,85,0.2)}}
+.wf-cues{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.cue{display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--glass);border:1px solid var(--border);border-radius:12px;font-size:12px}
+.cue .icon{width:28px;height:28px;border-radius:8px;background:rgba(0,102,255,0.15);color:var(--blue-bright);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* ChildSafe pinned card */
+.child-pinned{
+  background:linear-gradient(135deg,rgba(168,85,247,0.18),rgba(168,85,247,0.04));
+  border:1px solid rgba(168,85,247,0.4);
+  border-radius:var(--r-lg);padding:14px;margin-bottom:14px;
+  display:flex;gap:12px;align-items:flex-start;
+}
+.child-avatar{
+  width:54px;height:54px;border-radius:14px;flex-shrink:0;
+  background:linear-gradient(135deg,#A855F7,#6B21A8);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;font-weight:700;
+}
+.child-info{flex:1;min-width:0}
+.child-name{font-size:14px;font-weight:600}
+.child-desc{font-size:11px;color:var(--text-dim);margin-top:2px;line-height:1.4}
+.child-elapsed{margin-top:6px;font-family:var(--mono);font-size:10px;color:var(--purple);letter-spacing:0.1em}
+.child-actions{display:flex;gap:6px;margin-top:10px}
+.child-actions button{flex:1;padding:9px;font-size:11px;font-weight:600;border-radius:10px;background:var(--glass-2);border:1px solid var(--border-2)}
+.child-actions button.primary{background:rgba(168,85,247,0.25);border-color:rgba(168,85,247,0.5);color:#E0C8F7}
+
+/* SmartAlert feed */
+.alert-feed{display:flex;flex-direction:column;gap:10px}
+.push-banner{
+  position:absolute;top:50px;left:14px;right:14px;z-index:60;
+  background:rgba(20,28,51,0.97);backdrop-filter:blur(20px);
+  border:1px solid var(--border-2);border-radius:16px;padding:12px 14px;
+  display:flex;gap:12px;align-items:flex-start;transform:translateY(-200%);
+  transition:transform .4s cubic-bezier(.2,.9,.3,1.4),opacity .3s;box-shadow:0 12px 40px rgba(0,0,0,0.5);
+  opacity:0;pointer-events:none;
+}
+.push-banner.show{transform:translateY(0);opacity:1;pointer-events:auto}
+.push-banner .icon{width:36px;height:36px;border-radius:10px;background:rgba(0,102,255,0.2);color:var(--blue-bright);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.push-banner .body{flex:1;min-width:0}
+.push-banner .title{font-size:12px;font-weight:600}
+.push-banner .msg{font-size:11px;color:var(--text-dim);margin-top:2px}
+.push-banner .time{font-family:var(--mono);font-size:9px;color:var(--text-faint);margin-top:4px}
+
+/* SecureZone */
+.evac-banner{padding:14px;border-radius:14px;background:linear-gradient(135deg,rgba(255,45,85,0.2),rgba(255,45,85,0.05));border:1px solid rgba(255,45,85,0.4);margin-bottom:14px}
+.evac-banner .ttl{font-size:13px;font-weight:700;color:#FFB0C0;letter-spacing:0.05em}
+.evac-banner .sub{font-size:11px;color:var(--text-dim);margin-top:3px}
+.countdown{display:flex;justify-content:space-between;align-items:center;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}
+.countdown .v{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--red)}
+
+/* ============ STAFF APP ============ */
+.staff-login{padding:30px 22px;display:flex;flex-direction:column;height:100%}
+.staff-login.hidden{display:none}
+.staff-login h1{font-size:26px;font-weight:700;margin-bottom:6px}
+.staff-login p{color:var(--text-dim);font-size:12px;margin-bottom:24px}
+.role-badge{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;
+  font-size:10px;font-weight:700;letter-spacing:0.18em;
+}
+.role-badge.medical{background:rgba(255,45,85,0.15);color:#FFB0C0;border:1px solid rgba(255,45,85,0.4)}
+.role-badge.security{background:rgba(255,122,0,0.15);color:#FFC58A;border:1px solid rgba(255,122,0,0.4)}
+.role-badge.ops{background:rgba(0,102,255,0.15);color:#9DC1FF;border:1px solid rgba(0,102,255,0.4)}
+
+.staff-home{padding:18px}
+.staff-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.staff-greeting .name{font-size:18px;font-weight:700}
+.staff-greeting .id{font-family:var(--mono);font-size:10px;color:var(--text-dim);letter-spacing:0.16em;margin-top:2px}
+.avail-toggle{display:flex;background:var(--glass);border:1px solid var(--border);border-radius:10px;padding:3px;margin-top:12px}
+.avail-toggle button{flex:1;padding:7px;font-size:10px;font-weight:600;border-radius:7px;color:var(--text-dim);letter-spacing:0.06em}
+.avail-toggle button.active{background:rgba(0,200,83,0.18);color:#7FE8AC}
+.avail-toggle button.busy.active{background:rgba(255,179,0,0.2);color:#FFD789}
+.avail-toggle button.off.active{background:rgba(138,147,171,0.2);color:#C0C7DA}
+
+.incident-card{
+  background:var(--glass);border:1px solid var(--border);border-radius:14px;
+  padding:14px;margin-bottom:10px;border-left:3px solid var(--red);position:relative;
+}
+.incident-card.in-progress{border-left-color:var(--amber)}
+.incident-card.resolved{border-left-color:var(--green);opacity:0.7}
+.incident-row{display:flex;justify-content:space-between;align-items:flex-start}
+.incident-type{font-size:10px;letter-spacing:0.18em;color:var(--red);font-weight:700;font-family:var(--mono)}
+.incident-card.in-progress .incident-type{color:var(--amber)}
+.incident-card.resolved .incident-type{color:var(--green)}
+.incident-status{font-size:9px;padding:2px 8px;border-radius:8px;background:var(--glass-2);letter-spacing:0.14em;font-weight:600}
+.status-pending{background:rgba(255,45,85,0.15);color:#FFB0C0}
+.status-progress{background:rgba(255,179,0,0.15);color:#FFD789}
+.status-resolved{background:rgba(0,200,83,0.15);color:#7FE8AC}
+.incident-body{margin-top:8px;font-size:13px;font-weight:600}
+.incident-meta{margin-top:6px;font-size:11px;color:var(--text-dim);font-family:var(--mono);display:flex;gap:12px;flex-wrap:wrap}
+
+.staff-mini-map{height:160px;border-radius:14px;background:linear-gradient(135deg,#0E1528,#141C33);border:1px solid var(--border);position:relative;overflow:hidden;margin:14px 0}
+.staff-mini-map svg{width:100%;height:100%}
+
+/* Form */
+.form-row{margin-bottom:12px}
+.form-row label{display:block;font-size:10px;letter-spacing:0.18em;color:var(--text-dim);margin-bottom:6px;font-family:var(--mono);font-weight:600}
+.upload-box{height:90px;border-radius:12px;border:1px dashed var(--border-2);background:var(--glass);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-dim);font-size:11px;gap:6px}
+.upload-box i{font-size:22px;color:var(--blue-bright)}
+
+/* ============ OPERATIONS DASHBOARD ============ */
+.dash{
+  display:grid;grid-template-rows:auto 1fr auto;
+  grid-template-columns:300px 1fr 360px;
+  grid-template-areas:
+    "topbar topbar topbar"
+    "left center right"
+    "bottom bottom bottom";
+  height:calc(100vh - 72px);gap:12px;padding:12px;
+}
+.dash-top{grid-area:topbar;display:flex;align-items:center;justify-content:space-between;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:12px 18px}
+.dash-airport{display:flex;align-items:center;gap:14px}
+.dash-airport .name{font-weight:700;font-size:15px;letter-spacing:-0.01em}
+.dash-airport .code{font-family:var(--mono);font-size:11px;color:var(--text-dim);letter-spacing:0.2em}
+.dash-clock{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--text)}
+.dash-weather{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--text-dim)}
+.dash-weather i{color:var(--amber)}
+.dash-counters{display:flex;gap:12px}
+.counter{
+  padding:6px 12px;background:var(--glass-2);border:1px solid var(--border);border-radius:10px;
+  display:flex;flex-direction:column;align-items:flex-start;min-width:90px;
+}
+.counter .l{font-size:8px;letter-spacing:0.16em;color:var(--text-dim);font-family:var(--mono)}
+.counter .v{font-family:var(--mono);font-size:16px;font-weight:600}
+.counter.red .v{color:var(--red)}
+.counter.green .v{color:var(--green)}
+.counter.amber .v{color:var(--amber)}
+.counter.blue .v{color:var(--blue-bright)}
+
+.dash-broadcast{
+  padding:9px 14px;background:linear-gradient(135deg,var(--blue),#0040AA);
+  border-radius:10px;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#fff;
+  display:flex;align-items:center;gap:8px;
+}
+
+/* Left panel */
+.dash-left{grid-area:left;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.dash-left h4,.dash-right h4,.dash-bottom h4{font-size:10px;letter-spacing:0.22em;color:var(--text-dim);font-weight:600;font-family:var(--mono);margin-bottom:6px}
+.staff-row{
+  display:flex;align-items:center;gap:10px;padding:10px;
+  background:var(--glass-2);border:1px solid var(--border);border-radius:10px;
+  cursor:pointer;transition:all .2s;
+}
+.staff-row:hover{border-color:var(--blue);background:rgba(0,102,255,0.08)}
+.staff-row.selected{border-color:var(--blue);background:rgba(0,102,255,0.12);box-shadow:inset 0 0 0 1px var(--blue)}
+.staff-avatar{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;color:#fff}
+.staff-avatar.medical{background:linear-gradient(135deg,#FF2D55,#A0001E)}
+.staff-avatar.security{background:linear-gradient(135deg,#FF7A00,#A04600)}
+.staff-avatar.ops{background:linear-gradient(135deg,#0066FF,#0040AA)}
+.staff-info{flex:1;min-width:0}
+.staff-info .n{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staff-info .m{font-family:var(--mono);font-size:9.5px;color:var(--text-dim);letter-spacing:0.08em;margin-top:2px}
+.staff-pulse{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.staff-pulse.green{background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.6s infinite}
+.staff-pulse.amber{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse 1.6s infinite}
+.staff-pulse.grey{background:var(--text-faint)}
+
+/* Center floor map */
+.dash-center{grid-area:center;background:linear-gradient(135deg,#080C18,#0E1528);border:1px solid var(--border);border-radius:14px;position:relative;overflow:hidden}
+.dash-center svg{width:100%;height:100%}
+.map-legend{
+  position:absolute;top:14px;left:14px;background:rgba(10,15,30,0.85);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;
+}
+.map-legend .row{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--text-dim);font-family:var(--mono);letter-spacing:0.06em}
+.map-legend .dot{width:9px;height:9px;border-radius:50%}
+.map-controls{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:6px}
+.map-ctrl{
+  padding:7px 10px;background:rgba(10,15,30,0.85);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:8px;font-size:10px;font-weight:600;letter-spacing:0.1em;
+  display:flex;align-items:center;gap:6px;color:var(--text-dim);
+}
+.map-ctrl:hover{color:#fff;border-color:var(--border-2)}
+.map-ctrl.on{color:var(--blue-bright);border-color:var(--blue)}
+.map-tooltip{
+  position:absolute;background:rgba(10,15,30,0.95);backdrop-filter:blur(14px);
+  border:1px solid var(--border-2);border-radius:10px;padding:10px 12px;
+  font-size:11px;pointer-events:none;display:none;z-index:20;min-width:160px;
+}
+.map-tooltip.show{display:block;animation:fadeIn .2s}
+.map-tooltip .t{font-weight:600;font-size:12px}
+.map-tooltip .s{font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:3px}
+
+/* Right panel */
+.dash-right{grid-area:right;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px;overflow:hidden;display:flex;flex-direction:column}
+.tab-nav{display:flex;background:var(--glass-2);border:1px solid var(--border);border-radius:10px;padding:3px;margin-bottom:12px}
+.tab-nav button{flex:1;padding:8px;font-size:10px;font-weight:600;letter-spacing:0.1em;border-radius:7px;color:var(--text-dim)}
+.tab-nav button.active{background:rgba(0,102,255,0.2);color:#fff;box-shadow:inset 0 0 0 1px rgba(0,102,255,0.4)}
+.tab-content{flex:1;overflow-y:auto}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+
+.event-row{
+  background:var(--glass-2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;
+}
+.event-head{display:flex;justify-content:space-between;align-items:center}
+.event-id{font-family:var(--mono);font-size:9px;color:var(--text-dim);letter-spacing:0.14em}
+.event-type{font-size:10px;padding:2px 7px;border-radius:7px;font-weight:700;letter-spacing:0.12em}
+.event-type.red{background:rgba(255,45,85,0.15);color:#FFB0C0}
+.event-type.amber{background:rgba(255,179,0,0.15);color:#FFD789}
+.event-type.blue{background:rgba(0,102,255,0.15);color:#9DC1FF}
+.event-type.purple{background:rgba(168,85,247,0.15);color:#D9B5FF}
+.event-body{font-size:12px;font-weight:600;margin-top:6px}
+.event-meta{font-size:10px;color:var(--text-dim);margin-top:4px;font-family:var(--mono);display:flex;gap:10px;flex-wrap:wrap}
+.bar{height:6px;background:var(--glass-2);border-radius:3px;overflow:hidden;margin-top:6px}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--blue-bright));border-radius:3px;transition:width .6s ease}
+.bar-fill.amber{background:linear-gradient(90deg,#A04600,var(--amber))}
+.bar-fill.red{background:linear-gradient(90deg,#A0001E,var(--red))}
+.bar-fill.green{background:linear-gradient(90deg,#006633,var(--green))}
+
+.chart-bars{display:flex;align-items:flex-end;gap:6px;height:80px;margin-top:8px}
+.chart-bar{flex:1;background:linear-gradient(180deg,var(--blue-bright),var(--blue));border-radius:4px 4px 0 0;position:relative;animation:barGrow .8s ease both}
+@keyframes barGrow{from{height:0}}
+.chart-bar .lab{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:8px;color:var(--text-dim);font-family:var(--mono);letter-spacing:0.06em}
+
+/* Bottom bar */
+.dash-bottom{grid-area:bottom;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:12px 16px;display:grid;grid-template-columns:1fr 2fr;gap:16px;align-items:center}
+.cs-status{display:flex;align-items:center;gap:14px}
+.cs-pill{padding:6px 12px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:0.16em}
+.cs-pill.inactive{background:var(--glass-2);color:var(--text-dim)}
+.cs-pill.active{background:rgba(168,85,247,0.18);color:#D9B5FF;border:1px solid rgba(168,85,247,0.4)}
+.cs-info{font-size:11px;color:var(--text-dim);font-family:var(--mono);display:flex;gap:14px}
+.cs-info b{color:#fff;font-weight:600}
+.broadcast-box{display:flex;gap:8px;align-items:center}
+.broadcast-box input{flex:1;padding:10px 14px;background:var(--glass-2);border:1px solid var(--border);border-radius:10px;font-size:12px}
+.broadcast-box input:focus{outline:none;border-color:var(--blue-bright)}
+.broadcast-target{padding:10px 12px;background:var(--glass-2);border:1px solid var(--border);border-radius:10px;font-size:11px;color:var(--text)}
+.broadcast-send{padding:10px 16px;background:linear-gradient(135deg,var(--blue),#0040AA);border-radius:10px;font-size:11px;font-weight:700;color:#fff;letter-spacing:0.12em;display:flex;align-items:center;gap:6px}
+
+/* Toast */
+.toast-container{position:fixed;top:90px;right:24px;z-index:200;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.toast{
+  background:rgba(10,15,30,0.95);backdrop-filter:blur(16px);border:1px solid var(--border-2);
+  border-left:3px solid var(--blue);border-radius:12px;padding:12px 16px;min-width:280px;max-width:360px;
+  display:flex;gap:12px;align-items:flex-start;animation:toastIn .35s cubic-bezier(.2,.9,.3,1.4) both;pointer-events:auto;
+}
+.toast.red{border-left-color:var(--red)}
+.toast.green{border-left-color:var(--green)}
+.toast.amber{border-left-color:var(--amber)}
+.toast.purple{border-left-color:var(--purple)}
+.toast .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(0,102,255,0.18);color:var(--blue-bright)}
+.toast.red .ic{background:rgba(255,45,85,0.18);color:var(--red)}
+.toast.green .ic{background:rgba(0,200,83,0.18);color:var(--green)}
+.toast.amber .ic{background:rgba(255,179,0,0.18);color:var(--amber)}
+.toast.purple .ic{background:rgba(168,85,247,0.18);color:var(--purple)}
+.toast .b{flex:1}
+.toast .t{font-size:12px;font-weight:600}
+.toast .m{font-size:11px;color:var(--text-dim);margin-top:2px}
+@keyframes toastIn{from{transform:translateX(120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes toastOut{to{transform:translateX(120%);opacity:0}}
+
+/* Responsive */
+@media (max-width:1280px){
+  .dash{grid-template-columns:240px 1fr 320px}
+}
+@media (max-width:980px){
+  .dash{grid-template-columns:1fr;grid-template-areas:"topbar" "center" "left" "right" "bottom";height:auto}
+  .dash-center{height:480px}
+  .mobile-stage{flex-direction:column;align-items:center}
+  .demo-panel{position:static;width:100%;max-width:390px}
+}
+@media (max-width:640px){
+  .role-bar{padding:10px 14px;flex-wrap:wrap;gap:10px}
+  .role-tab{padding:8px 12px;font-size:10px}
+  .top-status{display:none}
+}
+
+/* Misc */
+.divider{height:1px;background:var(--border);margin:14px 0}
+.empty{padding:30px;text-align:center;color:var(--text-faint);font-size:12px}
+.kbd{font-family:var(--mono);background:var(--glass-2);border:1px solid var(--border);padding:2px 6px;border-radius:6px;font-size:10px}
+
+/* Resolved screen */
+.resolved-card{padding:24px;border-radius:18px;background:linear-gradient(135deg,rgba(0,200,83,0.18),rgba(0,200,83,0.04));border:1px solid rgba(0,200,83,0.4);text-align:center;margin-top:20px}
+.resolved-card i{font-size:48px;color:var(--green);margin-bottom:12px}
+.resolved-card h3{font-size:18px;margin-bottom:6px}
+.resolved-card p{font-size:12px;color:var(--text-dim)}
+</style>
+</head>
+<body>
+
+<!-- ============ TOP ROLE BAR ============ -->
+<div class="role-bar">
+  <div class="brand">
+    <div class="brand-mark"><i class="fa-solid fa-tower-broadcast"></i></div>
+    <div>
+      <div class="brand-name">AEROSYNC</div>
+      <div class="brand-sub">AIRPORT COORDINATION OS</div>
+    </div>
+  </div>
+  <div class="role-tabs" id="roleTabs">
+    <button class="role-tab active" data-view="passenger" data-testid="role-tab-passenger"><i class="fa-solid fa-user"></i> PASSENGER APP</button>
+    <button class="role-tab" data-view="staff" data-testid="role-tab-staff"><i class="fa-solid fa-user-shield"></i> STAFF APP</button>
+    <button class="role-tab" data-view="dashboard" data-testid="role-tab-dashboard"><i class="fa-solid fa-satellite-dish"></i> OPERATIONS DASHBOARD</button>
+  </div>
+  <div class="top-status">
+    <div style="display:flex;align-items:center;gap:8px"><span class="live-dot"></span> SYSTEM ONLINE</div>
+    <div id="topClock">--:--:-- UTC</div>
+  </div>
+</div>
+
+<div class="stage">
+
+  <!-- ============================== -->
+  <!-- VIEW 1: PASSENGER APP          -->
+  <!-- ============================== -->
+  <section class="view active" id="view-passenger" data-testid="view-passenger">
+    <div class="mobile-stage">
+      <div class="phone" id="passengerPhone">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-three-quarters"></i></span>
+        </div>
+
+        <div class="phone-content" id="pContent">
+          <!-- Onboarding -->
+          <div class="p-onboard" id="pOnboard">
+            <div class="onboard-hero">
+              <h1>Welcome to <span class="accent">AeroSync</span></h1>
+              <p>Link your flight to receive personalised alerts, indoor navigation, and emergency support throughout your journey.</p>
+            </div>
+            <div class="onboard-tabs">
+              <button class="ot active" data-ot="qr">SCAN PASS</button>
+              <button class="ot" data-ot="pnr">ENTER PNR</button>
+              <button class="ot" data-ot="email">SYNC EMAIL</button>
+            </div>
+            <div id="otQr">
+              <div class="qr-box"><i class="fa-solid fa-qrcode"></i></div>
+              <p style="text-align:center;font-size:11px;color:var(--text-dim);margin-bottom:14px">Align boarding pass within frame</p>
+            </div>
+            <div id="otPnr" style="display:none">
+              <input class="input-field" placeholder="Enter PNR / Ticket Number" data-testid="onboard-pnr-input" id="pnrInput" value="AS9X42Q" />
+            </div>
+            <div id="otEmail" style="display:none">
+              <input class="input-field" placeholder="your@email.com" data-testid="onboard-email-input" />
+              <p style="font-size:11px;color:var(--text-dim);margin-bottom:14px">We'll sync flights from your inbox.</p>
+            </div>
+
+            <div style="font-size:10px;color:var(--text-dim);letter-spacing:0.18em;font-family:var(--mono);margin-bottom:8px;font-weight:600">PREFERRED LANGUAGE</div>
+            <div class="lang-row" id="langRow">
+              <button class="lang-chip active" data-lang="EN">English</button>
+              <button class="lang-chip" data-lang="ES">Español</button>
+              <button class="lang-chip" data-lang="FR">Français</button>
+              <button class="lang-chip" data-lang="DE">Deutsch</button>
+              <button class="lang-chip" data-lang="AR">العربية</button>
+              <button class="lang-chip" data-lang="HI">हिन्दी</button>
+              <button class="lang-chip" data-lang="ZH">中文</button>
+              <button class="lang-chip" data-lang="JA">日本語</button>
+              <button class="lang-chip" data-lang="PT">Português</button>
+              <button class="lang-chip" data-lang="RU">Русский</button>
+            </div>
+            <button class="btn-primary" id="linkFlightBtn" data-testid="link-flight-btn"><i class="fa-solid fa-link"></i> LINK MY FLIGHT</button>
+          </div>
+
+          <!-- Linked confirmation -->
+          <div class="page" id="pLinked" style="text-align:center;padding:40px 22px">
+            <div style="width:80px;height:80px;border-radius:50%;background:rgba(0,200,83,0.18);border:1px solid rgba(0,200,83,0.4);display:flex;align-items:center;justify-content:center;margin:0 auto 18px">
+              <i class="fa-solid fa-check" style="font-size:32px;color:var(--green)"></i>
+            </div>
+            <h2 style="font-size:22px;margin-bottom:6px">Flight Linked</h2>
+            <p style="color:var(--text-dim);font-size:12px;margin-bottom:18px">AS-2841 · DXB → LHR<br/>You'll receive personalised updates from now.</p>
+            <button class="btn-primary" id="enterAppBtn" data-testid="enter-app-btn">ENTER AEROSYNC <i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+
+          <!-- Home -->
+          <div class="page" id="pHome">
+            <div class="flight-card">
+              <div class="flight-row">
+                <div>
+                  <div class="flight-num">AS-2841 · BOARDING SOON</div>
+                  <div style="font-size:10px;color:var(--text-dim);margin-top:2px">Wide-body · Gate B14</div>
+                </div>
+                <div class="flight-status"><span class="dot"></span> +<span id="delayMin">12</span>m DELAY</div>
+              </div>
+              <div class="flight-route">
+                <div class="flight-city"><div class="code">DXB</div><div class="name">Dubai Intl</div></div>
+                <div class="flight-line"><i class="fa-solid fa-plane"></i></div>
+                <div class="flight-city" style="text-align:right"><div class="code">LHR</div><div class="name">London Heathrow</div></div>
+              </div>
+              <div class="flight-meta">
+                <div class="item"><div class="label">GATE</div><div class="val">B14</div></div>
+                <div class="item"><div class="label">BOARDING</div><div class="val" id="boardingTime">14:32</div></div>
+                <div class="item"><div class="label">SEAT</div><div class="val">22A</div></div>
+              </div>
+            </div>
+
+            <div class="section-title">YOUR LOCATION <span class="badge">ZONE B · LEVEL 2</span></div>
+            <div class="mini-map">
+              <svg viewBox="0 0 360 140" preserveAspectRatio="none">
+                <defs>
+                  <pattern id="grid1" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M20 0 L0 0 0 20" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <rect width="360" height="140" fill="url(#grid1)"/>
+                <!-- Terminal outlines -->
+                <rect x="16" y="26" width="100" height="80" rx="8" fill="rgba(0,102,255,0.06)" stroke="rgba(0,102,255,0.3)" stroke-width="1"/>
+                <rect x="130" y="26" width="100" height="80" rx="8" fill="rgba(0,102,255,0.10)" stroke="rgba(0,102,255,0.5)" stroke-width="1"/>
+                <rect x="244" y="26" width="100" height="80" rx="8" fill="rgba(0,102,255,0.06)" stroke="rgba(0,102,255,0.3)" stroke-width="1"/>
+                <text x="66" y="68" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">A</text>
+                <text x="180" y="68" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="JetBrains Mono" font-size="10">B (YOU)</text>
+                <text x="294" y="68" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">C</text>
+                <!-- corridors -->
+                <line x1="116" y1="66" x2="130" y2="66" stroke="rgba(0,102,255,0.4)" stroke-width="1.5" stroke-dasharray="3,3"/>
+                <line x1="230" y1="66" x2="244" y2="66" stroke="rgba(0,102,255,0.4)" stroke-width="1.5" stroke-dasharray="3,3"/>
+              </svg>
+              <div class="you-dot" style="left:50%;top:46%"></div>
+            </div>
+
+            <div class="section-title">LIVE ALERTS <span class="badge" id="alertCount">3 ACTIVE</span></div>
+            <div class="alert-strip" id="passengerAlerts">
+              <div class="alert-card flight">
+                <div class="alert-icon"><i class="fa-solid fa-plane-departure"></i></div>
+                <div class="alert-body">
+                  <div class="alert-title">Boarding gate changed: B14 → B16</div>
+                  <div class="alert-meta"><span>AS-2841</span><span class="lang">EN</span><span>2 min ago</span></div>
+                </div>
+              </div>
+              <div class="alert-card congestion">
+                <div class="alert-icon"><i class="fa-solid fa-people-group"></i></div>
+                <div class="alert-body">
+                  <div class="alert-title">High footfall at Security Lane B</div>
+                  <div class="alert-meta"><span>Reroute available</span><span class="lang">EN</span><span>5 min ago</span></div>
+                </div>
+              </div>
+              <div class="alert-card medical">
+                <div class="alert-icon"><i class="fa-solid fa-kit-medical"></i></div>
+                <div class="alert-body">
+                  <div class="alert-title">Medical response active near Lounge B</div>
+                  <div class="alert-meta"><span>Avoid corridor</span><span class="lang">EN</span><span>just now</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ticker">
+              <span class="pin"></span>
+              <div style="overflow:hidden;flex:1"><div class="ticker-track">
+                <span>FLIGHT AS-2841 NOW BOARDING AT GATE B16</span>
+                <span>WELCOME TO TERMINAL 2 · CURRENT TIME 14:21</span>
+                <span>SECURITY LANE A · 6 MIN WAIT</span>
+                <span>LOUNGE B SERVING DINNER UNTIL 18:00</span>
+                <span>FLIGHT AS-2841 NOW BOARDING AT GATE B16</span>
+                <span>WELCOME TO TERMINAL 2 · CURRENT TIME 14:21</span>
+                <span>SECURITY LANE A · 6 MIN WAIT</span>
+                <span>LOUNGE B SERVING DINNER UNTIL 18:00</span>
+              </div></div>
+            </div>
+          </div>
+
+          <!-- MedAlert SOS -->
+          <div class="page" id="pSOS">
+            <div class="page-header">
+              <button class="page-back" data-pnav="pHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title">Emergency SOS</div>
+              <div style="width:32px"></div>
+            </div>
+            <div class="sos-screen" id="sosInitial">
+              <div class="sos-button" id="sosBtn" data-testid="sos-button">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                SOS
+              </div>
+              <div class="sos-help">Press to alert nearest medical staff. Cannot be dismissed accidentally — requires two-step confirmation.</div>
+            </div>
+            <div class="sos-screen" id="sosConnecting" style="display:none">
+              <div class="connecting">
+                <div class="ring"></div>
+                <div style="font-size:15px;font-weight:600">Connecting you to help...</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:6px">Locating nearest medical staff</div>
+              </div>
+            </div>
+            <div class="sos-screen" id="sosConfirmed" style="display:none">
+              <div style="font-size:42px;color:var(--green);margin-top:20px"><i class="fa-solid fa-shield-heart"></i></div>
+              <div style="font-size:20px;font-weight:700;margin-top:14px">Help Is on the Way</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-top:6px;text-align:center;max-width:280px">Medical staff dispatched. Stay calm and remain visible.</div>
+              <div class="help-eta" style="width:100%;max-width:300px">
+                <div class="label">RESPONDER ETA</div>
+                <div class="eta"><span id="sosEta">02:34</span></div>
+                <div class="sub"><span id="sosResponder">Dr. Priya M.</span> · <span id="sosDistance">142m</span> away</div>
+              </div>
+              <button class="btn-secondary" style="margin-top:20px;max-width:300px" id="helpArrivedBtn" data-testid="help-arrived-btn">HELP HAS ARRIVED</button>
+            </div>
+            <div class="sos-screen" id="sosResolved" style="display:none">
+              <div class="resolved-card" style="max-width:300px">
+                <i class="fa-solid fa-circle-check"></i>
+                <h3>Emergency Resolved</h3>
+                <p>Thank you for confirming. Stay safe and have a pleasant journey.</p>
+              </div>
+              <button class="btn-primary" style="margin-top:20px;max-width:300px" data-pnav="pHome">RETURN HOME</button>
+            </div>
+
+            <!-- Landmark modal -->
+            <div class="modal-overlay" id="landmarkModal">
+              <div class="modal">
+                <h3>Where are you?</h3>
+                <p>Enter the nearest landmark so help can find you quickly.</p>
+                <input class="input-field" id="landmarkInput" placeholder="e.g., Near Starbucks, Gate B14" data-testid="landmark-input" value="Near Starbucks, Gate B14"/>
+                <select class="input-field" id="emergencyType" data-testid="emergency-type">
+                  <option>Medical — feeling unwell</option>
+                  <option>Medical — chest pain</option>
+                  <option>Medical — injury</option>
+                  <option>Medical — unconscious nearby</option>
+                </select>
+                <div class="modal-actions">
+                  <button class="btn-secondary" id="cancelSos">CANCEL</button>
+                  <button class="btn-primary" id="submitSos" data-testid="submit-sos"><i class="fa-solid fa-paper-plane"></i> SEND SOS</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SmartAlert -->
+          <div class="page" id="pAlerts">
+            <div class="page-header">
+              <button class="page-back" data-pnav="pHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title">Flight Alerts</div>
+              <button class="page-back" id="langPreviewBtn" title="Preview language"><i class="fa-solid fa-language"></i></button>
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+              <button class="lang-chip active" data-prev-lang="EN">EN</button>
+              <button class="lang-chip" data-prev-lang="ES">ES</button>
+              <button class="lang-chip" data-prev-lang="FR">FR</button>
+              <button class="lang-chip" data-prev-lang="AR">AR</button>
+              <button class="lang-chip" data-prev-lang="ZH">中文</button>
+              <button class="lang-chip" data-prev-lang="HI">HI</button>
+            </div>
+            <div class="alert-feed" id="smartAlertFeed">
+              <!-- populated by JS -->
+            </div>
+            <div class="divider"></div>
+            <div class="section-title">HISTORY · LAST 24H</div>
+            <div class="alert-feed" id="smartAlertHistory"></div>
+          </div>
+
+          <!-- WayFinder -->
+          <div class="page" id="pWay">
+            <div class="page-header">
+              <button class="page-back" data-pnav="pHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title">WayFinder</div>
+              <div style="width:32px"></div>
+            </div>
+            <div class="wf-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input id="wfSearch" placeholder="Where to?" value="Gate B16 (your departure)" data-testid="wayfinder-search"/>
+            </div>
+            <div class="wf-eta">
+              <div><div class="l">EST. WALK</div><div class="v"><span id="wfEta">7</span> min</div></div>
+              <div><div class="l">DISTANCE</div><div class="v" id="wfDist">420m</div></div>
+              <div><div class="l">VIA</div><div class="v" style="font-size:14px" id="wfVia">Concourse B</div></div>
+            </div>
+            <div class="wf-map" id="wfMap">
+              <svg viewBox="0 0 360 280">
+                <defs>
+                  <pattern id="grid2" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M20 0 L0 0 0 20" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <rect width="360" height="280" fill="url(#grid2)"/>
+                <!-- Walls -->
+                <rect x="20" y="30" width="320" height="220" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" rx="10"/>
+                <line x1="20" y1="120" x2="180" y2="120" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+                <line x1="220" y1="120" x2="340" y2="120" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+                <line x1="180" y1="30" x2="180" y2="120" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+                <line x1="220" y1="120" x2="220" y2="250" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+
+                <!-- Original path (greyed) -->
+                <path id="wfRouteOld" d="M50 200 L50 150 L150 150 L150 60 L300 60" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="3" stroke-dasharray="6,4" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+                <!-- New path -->
+                <path id="wfRoute" d="M50 200 L50 150 L150 150 L150 60 L300 60" fill="none" stroke="url(#routeGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="drop-shadow(0 0 6px rgba(0,102,255,0.5))"/>
+                <defs>
+                  <linearGradient id="routeGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#3D8BFF"/>
+                    <stop offset="100%" stop-color="#0066FF"/>
+                  </linearGradient>
+                </defs>
+                <!-- arrows -->
+                <circle cx="50" cy="180" r="3" fill="#3D8BFF"/>
+                <circle cx="100" cy="150" r="3" fill="#3D8BFF"/>
+                <circle cx="150" cy="100" r="3" fill="#3D8BFF"/>
+                <circle cx="220" cy="60" r="3" fill="#3D8BFF"/>
+                <!-- Start -->
+                <circle id="wfMe" cx="50" cy="200" r="9" fill="#3D8BFF"/>
+                <circle cx="50" cy="200" r="9" fill="rgba(0,102,255,0.3)">
+                  <animate attributeName="r" values="9;18;9" dur="2s" repeatCount="indefinite"/>
+                  <animate attributeName="opacity" values="0.6;0;0.6" dur="2s" repeatCount="indefinite"/>
+                </circle>
+                <text x="50" y="222" text-anchor="middle" fill="#3D8BFF" font-family="JetBrains Mono" font-size="9">YOU</text>
+                <!-- Destination -->
+                <rect x="290" y="50" width="20" height="20" fill="rgba(0,200,83,0.2)" stroke="#00C853" stroke-width="1.5" rx="3"/>
+                <text x="300" y="64" text-anchor="middle" fill="#00C853" font-family="JetBrains Mono" font-size="10" font-weight="700">B16</text>
+                <!-- Restricted overlay -->
+                <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,45,85,0.4)" stroke-width="2"/>
+                </pattern>
+                <rect id="restrictedZone" x="240" y="160" width="80" height="70" fill="url(#hatch)" stroke="rgba(255,45,85,0.5)" stroke-width="1" rx="4" opacity="0"/>
+                <text id="restrictedText" x="280" y="200" text-anchor="middle" fill="rgba(255,45,85,0.8)" font-family="JetBrains Mono" font-size="9" opacity="0">RESTRICTED</text>
+              </svg>
+            </div>
+            <div class="wf-banner warn" id="wfReroute" style="display:none">
+              <i class="fa-solid fa-route" style="margin-top:2px"></i>
+              <div><b>Route updated</b> — heavy footfall near Security Lane B. New ETA: <span id="wfNewEta">7 min</span>.</div>
+            </div>
+            <div class="wf-banner danger" id="wfRestricted" style="display:none">
+              <i class="fa-solid fa-triangle-exclamation" style="margin-top:2px"></i>
+              <div style="flex:1"><b>You are approaching a restricted area</b> — please turn back. Continued approach will dispatch staff to assist you.
+                <button class="btn-secondary" style="margin-top:8px;padding:8px;font-size:11px" id="acknowledgeRestricted" data-testid="ack-restricted">I UNDERSTAND</button>
+              </div>
+            </div>
+            <div class="wf-cues">
+              <div class="cue"><div class="icon"><i class="fa-solid fa-arrow-up"></i></div><div><b>Walk forward</b> 50m through Concourse B</div></div>
+              <div class="cue"><div class="icon"><i class="fa-solid fa-arrow-left-long"></i></div><div><b>Turn left</b> after Starbucks</div></div>
+              <div class="cue"><div class="icon"><i class="fa-solid fa-elevator"></i></div><div><b>Take elevator</b> to Level 2</div></div>
+              <div class="cue"><div class="icon"><i class="fa-solid fa-flag-checkered"></i></div><div><b>Arrive</b> at Gate B16</div></div>
+            </div>
+          </div>
+
+          <!-- ChildSafe -->
+          <div class="page" id="pChild">
+            <div class="page-header">
+              <button class="page-back" data-pnav="pHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title">ChildSafe Alerts</div>
+              <div style="width:32px"></div>
+            </div>
+            <div id="childActiveContainer">
+              <div class="child-pinned" id="childPinned" style="display:none">
+                <div class="child-avatar">AY</div>
+                <div class="child-info">
+                  <div class="child-name">Ayaan, 6 years</div>
+                  <div class="child-desc">Red hoodie, blue jeans, white sneakers. Last seen near Duty Free, Terminal B Level 1.</div>
+                  <div class="child-elapsed">ELAPSED · <span id="childElapsed">00:04:12</span></div>
+                  <div class="child-actions">
+                    <button class="primary" id="iFoundBtn" data-testid="i-found-btn"><i class="fa-solid fa-eye"></i> I FOUND</button>
+                    <button id="callStaffBtn" data-testid="call-staff-btn"><i class="fa-solid fa-phone"></i> CALL STAFF</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="childEmpty" class="empty">
+              <i class="fa-solid fa-shield-heart" style="font-size:32px;color:var(--text-faint);margin-bottom:10px"></i>
+              <div>No active ChildSafe alerts.</div>
+              <div style="font-size:10px;margin-top:6px">You'll be notified instantly when one is broadcast.</div>
+            </div>
+
+            <!-- Two step modal -->
+            <div class="modal-overlay" id="childModal">
+              <div class="modal">
+                <h3>Confirm sighting</h3>
+                <p>Yes, I can see this child right now?</p>
+                <textarea class="input-field" id="childNote" placeholder="Optional note (e.g., 'sitting alone near gate A12')" rows="3" style="resize:none"></textarea>
+                <div class="modal-actions">
+                  <button class="btn-secondary" id="cancelChild">NO, CANCEL</button>
+                  <button class="btn-primary" id="confirmChild" data-testid="confirm-child"><i class="fa-solid fa-check"></i> YES, CONFIRM</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SecureZone -->
+          <div class="page" id="pSecure">
+            <div class="page-header">
+              <button class="page-back" data-pnav="pHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title">Evacuation</div>
+              <div style="width:32px"></div>
+            </div>
+            <div id="secureInactive" class="empty">
+              <i class="fa-solid fa-shield" style="font-size:32px;color:var(--green);margin-bottom:10px"></i>
+              <div>All zones secure.</div>
+              <div style="font-size:10px;margin-top:6px">Evacuation guidance appears here only when active.</div>
+            </div>
+            <div id="secureActive" style="display:none">
+              <div class="evac-banner">
+                <div class="ttl"><i class="fa-solid fa-triangle-exclamation"></i> EVACUATE TERMINAL B</div>
+                <div class="sub">Proceed calmly to nearest emergency exit. Follow flashing arrows.</div>
+              </div>
+              <div class="countdown">
+                <div><div class="l" style="font-size:9px;color:var(--text-dim);letter-spacing:0.16em">PHASE 1 · IMMEDIATE EVAC</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px">Reach safe zone before counter ends</div></div>
+                <div class="v" id="evacCount">04:32</div>
+              </div>
+              <div class="wf-map" style="height:240px">
+                <svg viewBox="0 0 360 240">
+                  <rect width="360" height="240" fill="url(#grid2)"/>
+                  <rect x="20" y="20" width="320" height="200" fill="none" stroke="rgba(255,45,85,0.3)" stroke-width="1.5" rx="10"/>
+                  <path d="M50 180 L50 100 L300 100 L320 80" fill="none" stroke="#FF2D55" stroke-width="3" stroke-linecap="round" stroke-dasharray="8,5">
+                    <animate attributeName="stroke-dashoffset" from="0" to="-26" dur="0.6s" repeatCount="indefinite"/>
+                  </path>
+                  <circle cx="50" cy="180" r="9" fill="#3D8BFF"/>
+                  <text x="50" y="202" text-anchor="middle" fill="#3D8BFF" font-family="JetBrains Mono" font-size="9">YOU</text>
+                  <rect x="310" y="70" width="22" height="22" fill="rgba(0,200,83,0.3)" stroke="#00C853" stroke-width="1.5" rx="3"/>
+                  <text x="321" y="84" text-anchor="middle" fill="#00C853" font-family="JetBrains Mono" font-size="9" font-weight="700">EXIT</text>
+                </svg>
+              </div>
+              <button class="btn-primary" style="margin-top:14px;background:linear-gradient(135deg,var(--green),#006633)" id="reachedSafeBtn" data-testid="reached-safe">I'VE REACHED THE SAFE ZONE</button>
+            </div>
+          </div>
+
+          <!-- Push banner overlay -->
+          <div class="push-banner" id="pushBanner">
+            <div class="icon"><i class="fa-solid fa-bell"></i></div>
+            <div class="body">
+              <div class="title" id="pushTitle">AeroSync</div>
+              <div class="msg" id="pushMsg">New alert</div>
+              <div class="time" id="pushTime">just now</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-nav">
+          <button class="nav-btn active" data-pnav="pHome" data-testid="pnav-home"><i class="fa-solid fa-house"></i> Home</button>
+          <button class="nav-btn" data-pnav="pSOS" data-testid="pnav-sos"><i class="fa-solid fa-triangle-exclamation"></i> SOS</button>
+          <button class="nav-btn" data-pnav="pAlerts" data-testid="pnav-alerts"><i class="fa-solid fa-bell"></i> Alerts</button>
+          <button class="nav-btn" data-pnav="pWay" data-testid="pnav-way"><i class="fa-solid fa-route"></i> Wayfind</button>
+          <button class="nav-btn" data-pnav="pChild" data-testid="pnav-child"><i class="fa-solid fa-child-reaching"></i> Child</button>
+          <button class="nav-btn" data-pnav="pSecure" data-testid="pnav-secure"><i class="fa-solid fa-shield-halved"></i> Secure</button>
+        </div>
+      </div>
+
+      <div class="demo-panel">
+        <h3>PASSENGER DEMO</h3>
+        <button class="demo-btn danger" data-demo="trigger-sos"><i class="fa-solid fa-kit-medical"></i> Trigger SOS Flow</button>
+        <button class="demo-btn warn" data-demo="trigger-reroute"><i class="fa-solid fa-route"></i> Simulate Congestion Reroute</button>
+        <button class="demo-btn danger" data-demo="trigger-restricted"><i class="fa-solid fa-ban"></i> Approach Restricted Zone</button>
+        <button class="demo-btn purple" data-demo="trigger-child"><i class="fa-solid fa-child-reaching"></i> Activate Missing Child Alert</button>
+        <button class="demo-btn warn" data-demo="trigger-gate"><i class="fa-solid fa-plane"></i> Simulate Gate Change</button>
+        <button class="demo-btn danger" data-demo="trigger-evac"><i class="fa-solid fa-shield-halved"></i> Activate Evacuation</button>
+        <button class="demo-btn" data-demo="reset-passenger"><i class="fa-solid fa-rotate-left"></i> Reset Passenger</button>
+        <div class="divider"></div>
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.5">
+          Tip: end-to-end flows trigger live updates across all 3 interfaces. Switch to <span class="kbd">DASHBOARD</span> after triggering.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== -->
+  <!-- VIEW 2: STAFF APP              -->
+  <!-- ============================== -->
+  <section class="view" id="view-staff" data-testid="view-staff">
+    <div class="mobile-stage">
+      <div class="phone" id="staffPhone">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-three-quarters"></i></span>
+        </div>
+        <div class="phone-content" id="sContent">
+          <!-- Login -->
+          <div class="staff-login" id="sLogin">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px">
+              <div class="brand-mark"><i class="fa-solid fa-user-shield"></i></div>
+              <div>
+                <div style="font-weight:700;letter-spacing:0.16em;font-size:13px">STAFF PORTAL</div>
+                <div style="font-family:var(--mono);font-size:10px;color:var(--text-dim);letter-spacing:0.18em">SECURE ACCESS</div>
+              </div>
+            </div>
+            <h1>Sign in</h1>
+            <p>Authorised personnel only. Roles auto-detected.</p>
+            <input class="input-field" placeholder="Staff ID" id="staffId" value="MED-204" data-testid="staff-id-input"/>
+            <input class="input-field" type="password" placeholder="Password" value="••••••••" data-testid="staff-pass-input"/>
+            <button class="btn-primary" id="staffLoginBtn" data-testid="staff-login-btn"><i class="fa-solid fa-lock"></i> SIGN IN</button>
+            <div style="font-size:10px;color:var(--text-faint);margin-top:auto;text-align:center;font-family:var(--mono);letter-spacing:0.1em">DEMO IDS · MED-204 · SEC-118 · OPS-007</div>
+          </div>
+
+          <!-- Home -->
+          <div class="page" id="sHome">
+            <div class="staff-header">
+              <div class="staff-greeting">
+                <div class="name" id="staffName">Dr. Priya M.</div>
+                <div class="id" id="staffMeta">MED-204 · TERMINAL B · LVL 2</div>
+                <div class="avail-toggle" id="availToggle">
+                  <button class="active">AVAILABLE</button>
+                  <button class="busy">OCCUPIED</button>
+                  <button class="off">OFF-DUTY</button>
+                </div>
+              </div>
+              <div class="role-badge medical" id="staffRoleBadge"><i class="fa-solid fa-kit-medical"></i> MEDICAL</div>
+            </div>
+
+            <div class="section-title">LIVE INCIDENT FEED <span class="badge" id="incidentCount">0 ACTIVE</span></div>
+            <div id="staffIncidents"></div>
+
+            <div class="section-title">YOUR POSITION</div>
+            <div class="staff-mini-map">
+              <svg viewBox="0 0 340 160">
+                <rect width="340" height="160" fill="url(#grid1)"/>
+                <rect x="14" y="20" width="100" height="120" rx="8" fill="rgba(0,102,255,0.06)" stroke="rgba(0,102,255,0.3)" stroke-width="1"/>
+                <rect x="124" y="20" width="100" height="120" rx="8" fill="rgba(0,102,255,0.10)" stroke="rgba(0,102,255,0.5)" stroke-width="1"/>
+                <rect x="234" y="20" width="100" height="120" rx="8" fill="rgba(0,102,255,0.06)" stroke="rgba(0,102,255,0.3)" stroke-width="1"/>
+                <text x="64" y="84" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">A</text>
+                <text x="174" y="84" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="JetBrains Mono" font-size="10">B</text>
+                <text x="284" y="84" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">C</text>
+                <circle cx="160" cy="80" r="7" fill="#FF2D55">
+                  <animate attributeName="r" values="7;12;7" dur="1.5s" repeatCount="indefinite"/>
+                </circle>
+                <circle cx="160" cy="80" r="4" fill="#fff"/>
+              </svg>
+            </div>
+
+            <button class="btn-secondary" id="reportChildBtn" data-testid="report-child-btn"><i class="fa-solid fa-child-reaching"></i> REPORT MISSING CHILD</button>
+            <div style="height:80px"></div>
+          </div>
+
+          <!-- Incoming SOS modal page -->
+          <div class="page" id="sIncoming">
+            <div class="page-header">
+              <button class="page-back" data-snav="sHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title" style="color:var(--red)">INCOMING SOS</div>
+              <div style="width:32px"></div>
+            </div>
+            <div class="incident-card" style="border-left-color:var(--red);animation:pulse 1.4s infinite">
+              <div class="incident-row">
+                <div class="incident-type">MEDICAL · CRITICAL</div>
+                <div class="incident-status status-pending">PENDING</div>
+              </div>
+              <div class="incident-body" id="sosLandmark">Near Starbucks, Gate B14</div>
+              <div class="incident-meta"><span><i class="fa-solid fa-user"></i> PNR AS9X42Q</span><span><i class="fa-solid fa-route"></i> <span id="sosDist">142m</span></span><span><i class="fa-solid fa-clock"></i> <span id="sosAgo">8s ago</span></span></div>
+            </div>
+            <div class="staff-mini-map" style="margin:14px 0;height:200px">
+              <svg viewBox="0 0 340 200">
+                <rect width="340" height="200" fill="url(#grid1)"/>
+                <rect x="14" y="20" width="312" height="160" rx="8" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+                <path d="M80 150 L80 100 L200 100 L240 60" fill="none" stroke="#FF2D55" stroke-width="2.5" stroke-dasharray="6,4" stroke-linecap="round">
+                  <animate attributeName="stroke-dashoffset" from="0" to="-20" dur="0.8s" repeatCount="indefinite"/>
+                </path>
+                <circle cx="80" cy="150" r="9" fill="#3D8BFF"/>
+                <text x="80" y="172" text-anchor="middle" fill="#3D8BFF" font-family="JetBrains Mono" font-size="9">YOU</text>
+                <circle cx="240" cy="60" r="9" fill="#FF2D55">
+                  <animate attributeName="r" values="9;15;9" dur="1.5s" repeatCount="indefinite"/>
+                </circle>
+                <text x="240" y="82" text-anchor="middle" fill="#FF2D55" font-family="JetBrains Mono" font-size="9">SOS</text>
+              </svg>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-secondary" id="stayBackBtn" data-testid="stay-back-btn">STAY BACK</button>
+              <button class="btn-primary" style="background:linear-gradient(135deg,var(--red),#A0001E)" id="headEmergencyBtn" data-testid="head-emergency-btn"><i class="fa-solid fa-route"></i> HEAD TOWARDS</button>
+            </div>
+          </div>
+
+          <!-- Navigation to emergency -->
+          <div class="page" id="sNavigating">
+            <div class="page-header">
+              <button class="page-back" data-snav="sHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title" style="color:var(--red)">EN ROUTE</div>
+              <div style="width:32px"></div>
+            </div>
+            <div class="wf-eta">
+              <div><div class="l">ETA</div><div class="v"><span id="navEta">02:34</span></div></div>
+              <div><div class="l">DISTANCE</div><div class="v" id="navDist">142m</div></div>
+              <div><div class="l">CASE</div><div class="v" style="font-size:14px">MEDICAL</div></div>
+            </div>
+            <div class="wf-map" style="height:280px">
+              <svg viewBox="0 0 360 280">
+                <rect width="360" height="280" fill="url(#grid2)"/>
+                <rect x="20" y="20" width="320" height="240" rx="10" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+                <path d="M50 220 L50 150 L180 150 L180 60 L300 60" fill="none" stroke="#FF2D55" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="drop-shadow(0 0 6px rgba(255,45,85,0.5))"/>
+                <circle cx="50" cy="220" r="10" fill="#3D8BFF"/>
+                <text x="50" y="244" text-anchor="middle" fill="#3D8BFF" font-family="JetBrains Mono" font-size="9">YOU</text>
+                <circle cx="300" cy="60" r="10" fill="#FF2D55">
+                  <animate attributeName="r" values="10;16;10" dur="1.5s" repeatCount="indefinite"/>
+                </circle>
+                <text x="300" y="44" text-anchor="middle" fill="#FF2D55" font-family="JetBrains Mono" font-size="9">SOS</text>
+              </svg>
+            </div>
+            <div class="wf-cues" style="margin-top:14px">
+              <div class="cue"><div class="icon" style="background:rgba(255,45,85,0.15);color:var(--red)"><i class="fa-solid fa-arrow-up"></i></div><div><b>Forward 70m</b> through Concourse B</div></div>
+              <div class="cue"><div class="icon" style="background:rgba(255,45,85,0.15);color:var(--red)"><i class="fa-solid fa-arrow-right-long"></i></div><div><b>Right at Starbucks</b> — patient nearby</div></div>
+            </div>
+            <button class="btn-primary" style="margin-top:14px;background:linear-gradient(135deg,var(--green),#006633)" id="emergencyCurbedBtn" data-testid="emergency-curbed-btn"><i class="fa-solid fa-circle-check"></i> EMERGENCY CURBED</button>
+          </div>
+
+          <!-- Report child -->
+          <div class="page" id="sReportChild">
+            <div class="page-header">
+              <button class="page-back" data-snav="sHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title">Report Missing Child</div>
+              <div style="width:32px"></div>
+            </div>
+            <div class="form-row">
+              <label>PHOTO</label>
+              <div class="upload-box"><i class="fa-solid fa-camera"></i><span>Tap to upload</span></div>
+            </div>
+            <div class="form-row"><label>NAME</label><input class="input-field" placeholder="Full name" value="Ayaan" data-testid="child-name"/></div>
+            <div class="form-row" style="display:flex;gap:8px">
+              <div style="flex:1"><label>AGE</label><input class="input-field" value="6" data-testid="child-age"/></div>
+              <div style="flex:1"><label>HEIGHT</label><input class="input-field" value="3'8&quot;"/></div>
+            </div>
+            <div class="form-row"><label>CLOTHING / DESCRIPTION</label><textarea class="input-field" rows="3" style="resize:none" data-testid="child-desc">Red hoodie, blue jeans, white sneakers. Curly hair.</textarea></div>
+            <div class="form-row"><label>LAST KNOWN LOCATION</label><select class="input-field" data-testid="child-location"><option>Duty Free, Terminal B Level 1</option><option>Food Court, Terminal A</option><option>Lounge B</option><option>Gate B14</option></select></div>
+            <div class="form-row"><label>YOUR CONTACT</label><input class="input-field" value="+971 50 ••• 4421"/></div>
+            <button class="btn-primary" id="broadcastChildBtn" data-testid="broadcast-child-btn" style="background:linear-gradient(135deg,var(--purple),#6B21A8)"><i class="fa-solid fa-tower-broadcast"></i> BROADCAST TO ALL PASSENGERS</button>
+            <div style="height:60px"></div>
+          </div>
+
+          <!-- Operations Alert Composer (for OPS role) -->
+          <div class="page" id="sCompose">
+            <div class="page-header">
+              <button class="page-back" data-snav="sHome"><i class="fa-solid fa-chevron-left"></i></button>
+              <div class="page-title">Compose Alert</div>
+              <div style="width:32px"></div>
+            </div>
+            <div class="form-row"><label>TARGET</label>
+              <select class="input-field"><option>Flight AS-2841 passengers</option><option>Terminal B passengers</option><option>All passengers</option></select>
+            </div>
+            <div class="form-row"><label>MESSAGE</label>
+              <textarea class="input-field" rows="3" style="resize:none">Boarding gate changed to B16. Please proceed via Concourse B.</textarea>
+            </div>
+            <div class="form-row"><label>LANGUAGES</label>
+              <div class="lang-row">
+                <button class="lang-chip active">EN</button><button class="lang-chip active">ES</button>
+                <button class="lang-chip active">AR</button><button class="lang-chip">FR</button>
+                <button class="lang-chip">ZH</button><button class="lang-chip">HI</button>
+              </div>
+            </div>
+            <button class="btn-primary" id="sendAlertBtn"><i class="fa-solid fa-paper-plane"></i> SEND NOW</button>
+            <div style="height:60px"></div>
+          </div>
+        </div>
+
+        <div class="bottom-nav" id="staffNav" style="display:none">
+          <button class="nav-btn active" data-snav="sHome"><i class="fa-solid fa-house"></i> Home</button>
+          <button class="nav-btn" data-snav="sIncoming"><i class="fa-solid fa-bell"></i> Alerts</button>
+          <button class="nav-btn" data-snav="sCompose" id="composeNav"><i class="fa-solid fa-pen-to-square"></i> Compose</button>
+          <button class="nav-btn" data-snav="sReportChild"><i class="fa-solid fa-child-reaching"></i> Child</button>
+        </div>
+      </div>
+
+      <div class="demo-panel">
+        <h3>STAFF DEMO</h3>
+        <button class="demo-btn" data-demo="staff-as-medical"><i class="fa-solid fa-kit-medical"></i> Login as Medical</button>
+        <button class="demo-btn" data-demo="staff-as-security"><i class="fa-solid fa-shield-halved"></i> Login as Security</button>
+        <button class="demo-btn" data-demo="staff-as-ops"><i class="fa-solid fa-sliders"></i> Login as Operations</button>
+        <button class="demo-btn danger" data-demo="incoming-sos"><i class="fa-solid fa-bell"></i> Receive Incoming SOS</button>
+        <button class="demo-btn warn" data-demo="incoming-breach"><i class="fa-solid fa-ban"></i> Restricted Zone Breach</button>
+        <button class="demo-btn purple" data-demo="incoming-sighting"><i class="fa-solid fa-eye"></i> Child Sighting Report</button>
+        <button class="demo-btn" data-demo="reset-staff"><i class="fa-solid fa-rotate-left"></i> Reset Staff</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== -->
+  <!-- VIEW 3: OPERATIONS DASHBOARD   -->
+  <!-- ============================== -->
+  <section class="view" id="view-dashboard" data-testid="view-dashboard">
+    <div class="dash">
+      <!-- TOP BAR -->
+      <div class="dash-top">
+        <div class="dash-airport">
+          <div class="brand-mark" style="width:32px;height:32px;border-radius:9px"><i class="fa-solid fa-tower-broadcast" style="font-size:13px"></i></div>
+          <div>
+            <div class="name">DUBAI INTERNATIONAL</div>
+            <div class="code">DXB · TERMINAL OPS · L4</div>
+          </div>
+          <div class="dash-clock" id="dashClock">14:21:08</div>
+          <div class="dash-weather"><i class="fa-solid fa-sun"></i> 32°C · CLEAR</div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:var(--green);font-family:var(--mono);letter-spacing:0.16em"><span class="live-dot"></span> ALL SYSTEMS NOMINAL</div>
+        </div>
+        <div class="dash-counters">
+          <div class="counter red"><div class="l">EMERGENCIES</div><div class="v" id="cEmerg">2</div></div>
+          <div class="counter green"><div class="l">STAFF ONLINE</div><div class="v" id="cStaff">8</div></div>
+          <div class="counter blue"><div class="l">PASSENGERS</div><div class="v" id="cPax">1,247</div></div>
+          <div class="counter amber"><div class="l">UNREAD</div><div class="v" id="cUnread">14</div></div>
+        </div>
+        <button class="dash-broadcast" id="globalBroadcastBtn"><i class="fa-solid fa-tower-broadcast"></i> GLOBAL BROADCAST</button>
+      </div>
+
+      <!-- LEFT — Staff tracker -->
+      <div class="dash-left">
+        <h4>STAFF TRACKER · 8 ON-DUTY</h4>
+        <div id="staffList"></div>
+      </div>
+
+      <!-- CENTER — floor map -->
+      <div class="dash-center">
+        <div class="map-legend">
+          <div class="row"><span class="dot" style="background:#FF2D55;box-shadow:0 0 6px #FF2D55"></span> Medical</div>
+          <div class="row"><span class="dot" style="background:#FF7A00;box-shadow:0 0 6px #FF7A00"></span> Security</div>
+          <div class="row"><span class="dot" style="background:#FFB300;box-shadow:0 0 6px #FFB300"></span> Congestion</div>
+          <div class="row"><span class="dot" style="background:#0066FF;box-shadow:0 0 6px #0066FF"></span> Flight</div>
+          <div class="row"><span class="dot" style="background:#A855F7;box-shadow:0 0 6px #A855F7"></span> Child</div>
+        </div>
+        <div class="map-controls">
+          <button class="map-ctrl on" id="ctrlPax"><i class="fa-solid fa-eye"></i> PASSENGERS</button>
+          <button class="map-ctrl on" id="ctrlHeat"><i class="fa-solid fa-fire"></i> HEATMAP</button>
+          <button class="map-ctrl" id="ctrlRestrict"><i class="fa-solid fa-ban"></i> FLAG ZONE</button>
+        </div>
+        <svg id="floorMap" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <pattern id="gridDash" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M40 0 L0 0 0 40" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+            </pattern>
+            <radialGradient id="heat1" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0%" stop-color="rgba(255,179,0,0.6)"/>
+              <stop offset="100%" stop-color="rgba(255,179,0,0)"/>
+            </radialGradient>
+            <radialGradient id="heat2" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0%" stop-color="rgba(255,45,85,0.5)"/>
+              <stop offset="100%" stop-color="rgba(255,45,85,0)"/>
+            </radialGradient>
+            <pattern id="hatch2" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(255,45,85,0.5)" stroke-width="2"/>
+            </pattern>
+          </defs>
+          <rect width="1200" height="700" fill="url(#gridDash)"/>
+
+          <!-- Terminal A -->
+          <g id="termA">
+            <rect x="60" y="120" width="280" height="460" rx="14" fill="rgba(0,102,255,0.04)" stroke="rgba(0,102,255,0.3)" stroke-width="1.5"/>
+            <text x="200" y="155" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="13" letter-spacing="3">TERMINAL A</text>
+            <!-- gates -->
+            <rect x="80" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.1)" stroke="rgba(0,102,255,0.3)"/>
+            <text x="110" y="200" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="10">A1</text>
+            <rect x="160" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.1)" stroke="rgba(0,102,255,0.3)"/>
+            <text x="190" y="200" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="10">A2</text>
+            <rect x="240" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.1)" stroke="rgba(0,102,255,0.3)"/>
+            <text x="270" y="200" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="10">A3</text>
+            <rect x="80" y="540" width="220" height="30" rx="4" fill="rgba(0,102,255,0.06)" stroke="rgba(0,102,255,0.2)"/>
+            <text x="190" y="560" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">SECURITY · LANE A</text>
+          </g>
+
+          <!-- Terminal B (active) -->
+          <g id="termB">
+            <rect x="380" y="120" width="440" height="460" rx="14" fill="rgba(0,102,255,0.08)" stroke="rgba(0,102,255,0.5)" stroke-width="1.5"/>
+            <text x="600" y="155" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="JetBrains Mono" font-size="13" letter-spacing="3">TERMINAL B · ACTIVE</text>
+            <rect x="400" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.15)" stroke="rgba(0,102,255,0.4)"/>
+            <text x="430" y="200" text-anchor="middle" fill="rgba(255,255,255,0.6)" font-family="JetBrains Mono" font-size="10">B12</text>
+            <rect x="480" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.15)" stroke="rgba(0,102,255,0.4)"/>
+            <text x="510" y="200" text-anchor="middle" fill="rgba(255,255,255,0.6)" font-family="JetBrains Mono" font-size="10">B14</text>
+            <rect x="560" y="180" width="60" height="30" rx="4" fill="rgba(0,200,83,0.18)" stroke="rgba(0,200,83,0.5)"/>
+            <text x="590" y="200" text-anchor="middle" fill="rgba(255,255,255,0.85)" font-family="JetBrains Mono" font-size="10" font-weight="700">B16</text>
+            <rect x="640" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.15)" stroke="rgba(0,102,255,0.4)"/>
+            <text x="670" y="200" text-anchor="middle" fill="rgba(255,255,255,0.6)" font-family="JetBrains Mono" font-size="10">B18</text>
+            <rect x="720" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.15)" stroke="rgba(0,102,255,0.4)"/>
+            <text x="750" y="200" text-anchor="middle" fill="rgba(255,255,255,0.6)" font-family="JetBrains Mono" font-size="10">B20</text>
+
+            <!-- Lounges -->
+            <rect x="400" y="280" width="120" height="60" rx="6" fill="rgba(168,85,247,0.05)" stroke="rgba(168,85,247,0.25)" stroke-dasharray="4,3"/>
+            <text x="460" y="316" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">LOUNGE B</text>
+
+            <rect x="540" y="280" width="120" height="60" rx="6" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.1)" stroke-dasharray="4,3"/>
+            <text x="600" y="316" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">DUTY FREE</text>
+
+            <rect x="680" y="280" width="120" height="60" rx="6" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.1)" stroke-dasharray="4,3"/>
+            <text x="740" y="316" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-family="JetBrains Mono" font-size="10">FOOD COURT</text>
+
+            <rect x="400" y="540" width="400" height="30" rx="4" fill="rgba(255,179,0,0.08)" stroke="rgba(255,179,0,0.3)"/>
+            <text x="600" y="560" text-anchor="middle" fill="rgba(255,179,0,0.7)" font-family="JetBrains Mono" font-size="10">SECURITY · LANE B (CONGESTED)</text>
+          </g>
+
+          <!-- Terminal C -->
+          <g id="termC">
+            <rect x="860" y="120" width="280" height="460" rx="14" fill="rgba(0,102,255,0.04)" stroke="rgba(0,102,255,0.3)" stroke-width="1.5"/>
+            <text x="1000" y="155" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="13" letter-spacing="3">TERMINAL C</text>
+            <rect x="880" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.1)" stroke="rgba(0,102,255,0.3)"/>
+            <text x="910" y="200" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="10">C1</text>
+            <rect x="960" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.1)" stroke="rgba(0,102,255,0.3)"/>
+            <text x="990" y="200" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="10">C2</text>
+            <rect x="1040" y="180" width="60" height="30" rx="4" fill="rgba(0,102,255,0.1)" stroke="rgba(0,102,255,0.3)"/>
+            <text x="1070" y="200" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="JetBrains Mono" font-size="10">C3</text>
+          </g>
+
+          <!-- Connectors -->
+          <line x1="340" y1="350" x2="380" y2="350" stroke="rgba(0,102,255,0.4)" stroke-width="2" stroke-dasharray="6,4"/>
+          <line x1="820" y1="350" x2="860" y2="350" stroke="rgba(0,102,255,0.4)" stroke-width="2" stroke-dasharray="6,4"/>
+          <text x="600" y="105" text-anchor="middle" fill="rgba(255,255,255,0.3)" font-family="JetBrains Mono" font-size="11" letter-spacing="6">DXB · LIVE FLOOR · LEVEL 2</text>
+
+          <!-- Heatmap layer -->
+          <g id="heatLayer">
+            <ellipse cx="600" cy="555" rx="180" ry="60" fill="url(#heat1)"/>
+            <ellipse cx="540" cy="305" rx="100" ry="50" fill="url(#heat1)" opacity="0.6"/>
+          </g>
+
+          <!-- Restricted overlay -->
+          <g id="restrictedLayer">
+            <rect id="restrictedRect" x="800" y="380" width="60" height="160" fill="url(#hatch2)" stroke="rgba(255,45,85,0.5)" stroke-width="1.5" rx="4" opacity="0"/>
+          </g>
+
+          <!-- Passenger dots layer -->
+          <g id="paxLayer"></g>
+          <!-- Staff layer -->
+          <g id="staffLayer"></g>
+          <!-- Incident markers layer -->
+          <g id="incidentLayer"></g>
+          <!-- Selected staff route -->
+          <g id="routeLayer"></g>
+        </svg>
+        <div class="map-tooltip" id="mapTooltip"></div>
+      </div>
+
+      <!-- RIGHT — tabs -->
+      <div class="dash-right">
+        <div class="tab-nav">
+          <button class="active" data-tab="medalert">MEDALERT</button>
+          <button data-tab="smartalert">SMARTALERT</button>
+          <button data-tab="crowdflow">CROWDFLOW</button>
+          <button data-tab="securezone">SECUREZONE</button>
+        </div>
+        <div class="tab-content">
+          <div class="tab-pane active" id="tab-medalert">
+            <h4>ACTIVE SOS EVENTS</h4>
+            <div id="medEvents"></div>
+            <div class="divider"></div>
+            <h4>TIMELINE</h4>
+            <div id="medTimeline" style="font-size:11px;color:var(--text-dim);font-family:var(--mono);line-height:1.8"></div>
+          </div>
+          <div class="tab-pane" id="tab-smartalert">
+            <h4>RECENT ALERTS</h4>
+            <div id="smartEvents"></div>
+            <div class="divider"></div>
+            <h4>ALERTS BY LANGUAGE</h4>
+            <div class="chart-bars" id="langChart">
+              <div class="chart-bar" style="height:78%"><div class="lab">EN</div></div>
+              <div class="chart-bar" style="height:55%"><div class="lab">AR</div></div>
+              <div class="chart-bar" style="height:42%"><div class="lab">HI</div></div>
+              <div class="chart-bar" style="height:34%"><div class="lab">ZH</div></div>
+              <div class="chart-bar" style="height:28%"><div class="lab">ES</div></div>
+              <div class="chart-bar" style="height:18%"><div class="lab">FR</div></div>
+              <div class="chart-bar" style="height:12%"><div class="lab">RU</div></div>
+            </div>
+            <div style="height:24px"></div>
+            <h4>DELIVERY METRICS</h4>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono)">DELIVERY <b style="color:#fff">98.4%</b></div>
+            <div class="bar"><div class="bar-fill green" style="width:98.4%"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono);margin-top:8px">OPEN <b style="color:#fff">71.2%</b></div>
+            <div class="bar"><div class="bar-fill" style="width:71.2%"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono);margin-top:8px">ACK <b style="color:#fff">62.8%</b></div>
+            <div class="bar"><div class="bar-fill amber" style="width:62.8%"></div></div>
+          </div>
+          <div class="tab-pane" id="tab-crowdflow">
+            <h4>SURGE PREDICTION</h4>
+            <div class="event-row">
+              <div class="event-head"><span class="event-id">CF-08</span><span class="event-type amber">SURGE 78%</span></div>
+              <div class="event-body">Security Lane B · expected surge in 12 min</div>
+              <div class="event-meta"><span>+340 pax</span><span>auto-reroute armed</span></div>
+              <div class="bar"><div class="bar-fill amber" style="width:78%"></div></div>
+            </div>
+            <div class="event-row">
+              <div class="event-head"><span class="event-id">CF-09</span><span class="event-type amber">SURGE 54%</span></div>
+              <div class="event-body">Lounge B · approaching capacity</div>
+              <div class="event-meta"><span>+180 pax</span><span>signage updated</span></div>
+              <div class="bar"><div class="bar-fill amber" style="width:54%"></div></div>
+            </div>
+            <div class="divider"></div>
+            <h4>REROUTING LOG</h4>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono);line-height:1.8" id="rerouteLog">
+              <div>14:18 · 142 pax → Lane A (from B)</div>
+              <div>14:14 · 88 pax → Lane C (from B)</div>
+              <div>14:09 · 64 pax → Lane A (from B)</div>
+            </div>
+            <div class="divider"></div>
+            <h4>SIGNAGE CONTROL</h4>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div class="staff-row"><span class="staff-pulse green"></span><div class="staff-info"><div class="n">Terminal A · Signage</div><div class="m">SHOW REROUTE TO LANE A</div></div></div>
+              <div class="staff-row"><span class="staff-pulse amber"></span><div class="staff-info"><div class="n">Terminal B · Signage</div><div class="m">SHOW LANE B BUSY</div></div></div>
+              <div class="staff-row"><span class="staff-pulse green"></span><div class="staff-info"><div class="n">Terminal C · Signage</div><div class="m">DEFAULT WAYFINDING</div></div></div>
+            </div>
+          </div>
+          <div class="tab-pane" id="tab-securezone">
+            <h4>ACTIVE THREAT ZONES</h4>
+            <div id="threatZones" class="empty" style="padding:20px;font-size:11px"><i class="fa-solid fa-shield" style="font-size:24px;color:var(--green);display:block;margin-bottom:8px"></i>No active threats. All zones secure.</div>
+            <div class="divider"></div>
+            <h4>EVACUATION READINESS</h4>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono)">TERMINAL A · 100%</div>
+            <div class="bar"><div class="bar-fill green" style="width:100%"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono);margin-top:8px">TERMINAL B · 98%</div>
+            <div class="bar"><div class="bar-fill green" style="width:98%"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono);margin-top:8px">TERMINAL C · 100%</div>
+            <div class="bar"><div class="bar-fill green" style="width:100%"></div></div>
+            <div class="divider"></div>
+            <h4>RESTRICTED BREACH TIMELINE</h4>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--mono);line-height:1.8" id="breachTimeline">
+              <div style="opacity:0.6">No recent breaches.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM -->
+      <div class="dash-bottom">
+        <div class="cs-status">
+          <div>
+            <h4>CHILDSAFE</h4>
+            <div class="cs-pill inactive" id="csPill">INACTIVE</div>
+          </div>
+          <div class="cs-info" id="csInfo" style="display:none">
+            <div>SIGHTINGS <b id="csSight">0</b></div>
+            <div>VIEWERS <b id="csView">0</b></div>
+            <div>STAFF ETA <b id="csEta">--</b></div>
+          </div>
+        </div>
+        <div class="broadcast-box">
+          <input id="broadcastInput" placeholder="Compose global broadcast..." />
+          <select class="broadcast-target" id="broadcastTarget">
+            <option>All passengers</option>
+            <option>Medical staff</option>
+            <option>Security staff</option>
+            <option>Operations staff</option>
+          </select>
+          <button class="broadcast-send" id="broadcastSendBtn"><i class="fa-solid fa-paper-plane"></i> SEND</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* =====================================================
+   AEROSYNC — DEMO LOGIC
+   ===================================================== */
+
+const $ = (s,p=document)=>p.querySelector(s);
+const $$ = (s,p=document)=>[...p.querySelectorAll(s)];
+
+const STATE = {
+  view:'passenger',
+  passenger:{ linked:false, page:'pHome', sosStage:'initial', restrictedAck:false, evacActive:false, childActive:false },
+  staff:{ loggedIn:false, role:'medical', page:'sHome' },
+  childAlert:{ active:false, startedAt:null, sightings:0, viewers:0 },
+  sos:{ active:false, startedAt:null, eta:154, distance:142, responder:'Dr. Priya M.' },
+  selectedStaff:null,
+};
+
+const STAFF = [
+  {id:'MED-204', name:'Dr. Priya M.', role:'medical', status:'available', zone:'Terminal B · Lvl 2', x:560, y:300, task:'On standby'},
+  {id:'MED-211', name:'Dr. James K.', role:'medical', status:'occupied', zone:'Terminal A · Lvl 1', x:200, y:420, task:'Assisting passenger'},
+  {id:'MED-219', name:'Nurse R. Patel', role:'medical', status:'available', zone:'Terminal C · Lvl 2', x:1000, y:300, task:'Patrolling'},
+  {id:'SEC-118', name:'Officer Khan', role:'security', status:'available', zone:'Terminal B · Lvl 1', x:600, y:540, task:'Lane B oversight'},
+  {id:'SEC-122', name:'Officer Yuki', role:'security', status:'available', zone:'Terminal A · Lvl 2', x:160, y:300, task:'Patrol A'},
+  {id:'SEC-125', name:'Officer Diaz', role:'security', status:'occupied', zone:'Terminal C · Lvl 2', x:1080, y:430, task:'Investigating'},
+  {id:'OPS-007', name:'M. Al-Rashid', role:'ops', status:'available', zone:'Ops Center · L4', x:600, y:90, task:'Broadcast queue'},
+  {id:'OPS-014', name:'L. Tanaka', role:'ops', status:'available', zone:'Ops Center · L4', x:580, y:75, task:'Signage control'},
+];
+
+const PASSENGERS_DOTS = [];
+for(let i=0;i<48;i++){
+  const term = Math.random();
+  let cx,cy;
+  if(term<0.25){ cx=80+Math.random()*260; cy=220+Math.random()*340; }
+  else if(term<0.85){ cx=400+Math.random()*400; cy=220+Math.random()*340; }
+  else { cx=880+Math.random()*240; cy=220+Math.random()*340; }
+  PASSENGERS_DOTS.push({x:cx,y:cy,vx:(Math.random()-0.5)*0.4,vy:(Math.random()-0.5)*0.4});
+}
+
+const ALERTS = {
+  EN:[
+    {type:'flight', title:'Boarding gate changed: B14 → B16', meta:'AS-2841 · 2 min ago'},
+    {type:'congestion', title:'High footfall at Security Lane B', meta:'Reroute available · 5 min ago'},
+    {type:'flight', title:'Final boarding call · AS-2841', meta:'Gate B16 · just now'},
+  ],
+  ES:[
+    {type:'flight', title:'Cambio de puerta: B14 → B16', meta:'AS-2841 · hace 2 min'},
+    {type:'congestion', title:'Alta afluencia en Control B', meta:'Ruta alternativa · hace 5 min'},
+    {type:'flight', title:'Última llamada · AS-2841', meta:'Puerta B16 · ahora'},
+  ],
+  FR:[
+    {type:'flight', title:'Porte modifiée: B14 → B16', meta:'AS-2841 · il y a 2 min'},
+    {type:'congestion', title:'Forte affluence Contrôle B', meta:'Itinéraire alternatif · 5 min'},
+    {type:'flight', title:'Dernier appel · AS-2841', meta:'Porte B16 · à l\'instant'},
+  ],
+  AR:[
+    {type:'flight', title:'تم تغيير البوابة: B14 → B16', meta:'AS-2841 · قبل دقيقتين'},
+    {type:'congestion', title:'ازدحام عند ممر التفتيش B', meta:'مسار بديل · قبل ٥ دقائق'},
+    {type:'flight', title:'النداء الأخير · AS-2841', meta:'البوابة B16 · الآن'},
+  ],
+  ZH:[
+    {type:'flight', title:'登机口变更: B14 → B16', meta:'AS-2841 · 2 分钟前'},
+    {type:'congestion', title:'安检 B 通道拥堵', meta:'可改道 · 5 分钟前'},
+    {type:'flight', title:'最后登机广播 · AS-2841', meta:'B16 · 刚刚'},
+  ],
+  HI:[
+    {type:'flight', title:'गेट बदल गया: B14 → B16', meta:'AS-2841 · 2 मिनट पहले'},
+    {type:'congestion', title:'सुरक्षा लेन B पर भीड़', meta:'वैकल्पिक मार्ग · 5 मिनट पहले'},
+    {type:'flight', title:'अंतिम बोर्डिंग · AS-2841', meta:'गेट B16 · अभी'},
+  ],
+};
+
+/* ========= TOAST ========= */
+function toast(opts){
+  const c = $('#toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${opts.color||''}`;
+  t.innerHTML = `<div class="ic"><i class="fa-solid ${opts.icon||'fa-bell'}"></i></div><div class="b"><div class="t">${opts.title}</div><div class="m">${opts.msg||''}</div></div>`;
+  c.appendChild(t);
+  setTimeout(()=>{ t.style.animation='toastOut .3s forwards'; setTimeout(()=>t.remove(),320); }, opts.duration||4500);
+}
+
+/* ========= ROLE SWITCHING ========= */
+$$('.role-tab').forEach(b=>b.addEventListener('click', ()=>{
+  $$('.role-tab').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  const v = b.dataset.view;
+  STATE.view = v;
+  $$('.view').forEach(x=>x.classList.remove('active'));
+  $('#view-'+v).classList.add('active');
+}));
+
+/* ========= CLOCKS ========= */
+function tickClocks(){
+  const d = new Date();
+  const t = d.toUTCString().split(' ')[4]+' UTC';
+  $('#topClock').textContent = t;
+  if($('#dashClock')) $('#dashClock').textContent = d.toLocaleTimeString('en-GB');
+}
+setInterval(tickClocks,1000); tickClocks();
+
+/* ========= PASSENGER ONBOARDING ========= */
+$$('#langRow .lang-chip').forEach(c=>c.addEventListener('click', ()=>{
+  $$('#langRow .lang-chip').forEach(x=>x.classList.remove('active'));
+  c.classList.add('active');
+}));
+$$('.onboard-tabs .ot').forEach(t=>t.addEventListener('click', ()=>{
+  $$('.onboard-tabs .ot').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  $('#otQr').style.display = t.dataset.ot==='qr'?'block':'none';
+  $('#otPnr').style.display = t.dataset.ot==='pnr'?'block':'none';
+  $('#otEmail').style.display = t.dataset.ot==='email'?'block':'none';
+}));
+$('#linkFlightBtn').addEventListener('click', ()=>{
+  $('#pOnboard').style.display='none';
+  $('#pLinked').classList.add('active');
+});
+$('#enterAppBtn').addEventListener('click', ()=>{
+  STATE.passenger.linked = true;
+  $('#pLinked').classList.remove('active');
+  showPassengerPage('pHome');
+  toast({title:'Welcome aboard', msg:'Personalised feed activated', color:'green', icon:'fa-circle-check'});
+});
+
+/* ========= PASSENGER NAV ========= */
+function showPassengerPage(id){
+  $$('#pContent .page').forEach(p=>p.classList.remove('active'));
+  $('#'+id).classList.add('active');
+  STATE.passenger.page = id;
+  $$('.bottom-nav [data-pnav]').forEach(b=>{
+    b.classList.toggle('active', b.dataset.pnav===id);
+  });
+  if(id==='pAlerts') renderSmartAlerts('EN');
+}
+$$('[data-pnav]').forEach(b=>b.addEventListener('click', ()=>{
+  if(!STATE.passenger.linked && b.dataset.pnav!=='pHome'){
+    toast({title:'Link your flight first', msg:'Complete onboarding to access modules', color:'amber', icon:'fa-info'});
+    return;
+  }
+  showPassengerPage(b.dataset.pnav);
+}));
+
+/* ========= SMARTALERT FEED ========= */
+function renderSmartAlerts(lang){
+  const list = ALERTS[lang]||ALERTS.EN;
+  const f = $('#smartAlertFeed'); f.innerHTML='';
+  list.forEach(a=>{
+    const card = document.createElement('div');
+    card.className = `alert-card ${a.type}`;
+    const icon = a.type==='flight'?'fa-plane-departure':a.type==='congestion'?'fa-people-group':'fa-bell';
+    card.innerHTML = `<div class="alert-icon"><i class="fa-solid ${icon}"></i></div><div class="alert-body"><div class="alert-title" ${lang==='AR'?'dir="rtl"':''}>${a.title}</div><div class="alert-meta"><span>${a.meta}</span><span class="lang">${lang}</span></div></div>`;
+    f.appendChild(card);
+  });
+  // history
+  const h = $('#smartAlertHistory'); h.innerHTML='';
+  ['Welcome to Dubai · 14:00','Lounge B serving dinner · 13:30','Security Lane A wait time updated · 13:12'].forEach(x=>{
+    const d = document.createElement('div');
+    d.className='alert-card flight';
+    d.innerHTML = `<div class="alert-icon" style="background:rgba(138,147,171,0.15);color:var(--text-dim)"><i class="fa-solid fa-clock-rotate-left"></i></div><div class="alert-body"><div class="alert-title" style="font-weight:500">${x}</div></div>`;
+    h.appendChild(d);
+  });
+}
+$$('[data-prev-lang]').forEach(c=>c.addEventListener('click',()=>{
+  $$('[data-prev-lang]').forEach(x=>x.classList.remove('active'));
+  c.classList.add('active');
+  renderSmartAlerts(c.dataset.prevLang);
+}));
+
+/* ========= SOS FLOW ========= */
+function showSos(stage){
+  ['sosInitial','sosConnecting','sosConfirmed','sosResolved'].forEach(s=>$('#'+s).style.display='none');
+  $('#sos'+stage.charAt(0).toUpperCase()+stage.slice(1)).style.display='flex';
+  STATE.passenger.sosStage = stage;
+}
+$('#sosBtn').addEventListener('click', ()=>$('#landmarkModal').classList.add('show'));
+$('#cancelSos').addEventListener('click', ()=>$('#landmarkModal').classList.remove('show'));
+$('#submitSos').addEventListener('click', ()=>{
+  $('#landmarkModal').classList.remove('show');
+  showSos('connecting');
+  STATE.sos.active = true; STATE.sos.startedAt = Date.now();
+  const lm = $('#landmarkInput').value;
+  $('#sosLandmark').textContent = lm;
+  setTimeout(()=>{
+    showSos('confirmed');
+    toast({title:'Help dispatched', msg:`${STATE.sos.responder} en route · ETA 02:34`, color:'green', icon:'fa-shield-heart'});
+    addMedEvent({id:'SOS-'+Math.floor(Math.random()*900+100), landmark:lm, responder:STATE.sos.responder, eta:'02:34', status:'in-progress'});
+    addMedTimeline(`${nowHm()} · SOS triggered · ${lm}`);
+    addMedTimeline(`${nowHm()} · ${STATE.sos.responder} dispatched`);
+    spawnIncidentMarker('medical', 660, 230);
+    bumpCounter('cEmerg', 1);
+  }, 2200);
+});
+$('#helpArrivedBtn').addEventListener('click', ()=>{
+  showSos('resolved');
+  STATE.sos.active=false;
+  toast({title:'Emergency closed', msg:'Thank you for confirming.', color:'green', icon:'fa-circle-check'});
+  addMedTimeline(`${nowHm()} · Resolved by passenger`);
+  bumpCounter('cEmerg', -1);
+});
+
+/* ========= STAFF ========= */
+$('#staffLoginBtn').addEventListener('click', ()=>{
+  const id = $('#staffId').value.trim().toUpperCase();
+  let role='medical', name='Dr. Priya M.';
+  if(id.startsWith('SEC')){ role='security'; name='Officer Khan'; }
+  else if(id.startsWith('OPS')){ role='ops'; name='M. Al-Rashid'; }
+  loginStaff(role, name, id);
+});
+function loginStaff(role,name,id){
+  STATE.staff.loggedIn=true; STATE.staff.role=role;
+  $('#sLogin').classList.add('hidden');
+  $('#staffNav').style.display='flex';
+  showStaffPage('sHome');
+  $('#staffName').textContent = name;
+  $('#staffMeta').textContent = `${id} · ${role==='medical'?'TERMINAL B · LVL 2':role==='security'?'TERMINAL B · LVL 1':'OPS CENTER · L4'}`;
+  const badge = $('#staffRoleBadge');
+  badge.classList.remove('medical','security','ops');
+  badge.classList.add(role);
+  badge.innerHTML = role==='medical'?'<i class="fa-solid fa-kit-medical"></i> MEDICAL':role==='security'?'<i class="fa-solid fa-shield-halved"></i> SECURITY':'<i class="fa-solid fa-sliders"></i> OPERATIONS';
+  $('#composeNav').style.display = role==='ops'?'flex':'none';
+  renderStaffIncidents();
+  toast({title:'Signed in', msg:`Role: ${role.toUpperCase()}`, color:'green', icon:'fa-circle-check'});
+}
+function showStaffPage(id){
+  $$('#sContent .page').forEach(p=>p.classList.remove('active'));
+  $('#'+id).classList.add('active');
+  STATE.staff.page = id;
+  $$('#staffNav [data-snav]').forEach(b=>b.classList.toggle('active', b.dataset.snav===id));
+}
+$$('[data-snav]').forEach(b=>b.addEventListener('click', ()=>showStaffPage(b.dataset.snav)));
+
+$$('#availToggle button').forEach(b=>b.addEventListener('click', ()=>{
+  $$('#availToggle button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+}));
+
+function renderStaffIncidents(){
+  const c = $('#staffIncidents'); c.innerHTML='';
+  const role = STATE.staff.role;
+  const items = role==='medical'? [
+    {type:'MEDICAL · STANDBY', body:'Awaiting incoming SOS', meta:'Zone B · Lvl 2', status:'pending', cls:''},
+    {type:'MEDICAL · MONITORING', body:'Lounge B oxygen support · resolved', meta:'14:02 · 11 min', status:'resolved', cls:'resolved'},
+  ] : role==='security'?[
+    {type:'SECURITY · WATCH', body:'Lane B congestion · monitor breach risk', meta:'Zone B · Lvl 1', status:'progress', cls:'in-progress'},
+    {type:'SECURITY · CLEARED', body:'Restricted zone breach · resolved', meta:'13:48', status:'resolved', cls:'resolved'},
+  ]:[
+    {type:'OPS · LIVE', body:'2 broadcasts pending review', meta:'AS-2841 · gate change', status:'progress', cls:'in-progress'},
+    {type:'OPS · DONE', body:'Signage update · Terminal A', meta:'14:14', status:'resolved', cls:'resolved'},
+  ];
+  items.forEach(i=>{
+    const el = document.createElement('div');
+    el.className = `incident-card ${i.cls}`;
+    el.innerHTML = `<div class="incident-row"><div class="incident-type">${i.type}</div><div class="incident-status status-${i.status}">${i.status.toUpperCase()}</div></div><div class="incident-body">${i.body}</div><div class="incident-meta"><span><i class="fa-solid fa-location-dot"></i> ${i.meta}</span></div>`;
+    c.appendChild(el);
+  });
+  $('#incidentCount').textContent = `${items.filter(x=>x.status!=='resolved').length} ACTIVE`;
+}
+
+$('#headEmergencyBtn').addEventListener('click', ()=>{
+  showStaffPage('sNavigating');
+  toast({title:'Navigating to SOS', msg:'Route plotted · ETA 02:34', icon:'fa-route'});
+});
+$('#stayBackBtn').addEventListener('click', ()=>{
+  showStaffPage('sHome');
+  toast({title:'Holding position', msg:'Another responder will be assigned', color:'amber', icon:'fa-info'});
+});
+$('#emergencyCurbedBtn').addEventListener('click', ()=>{
+  showStaffPage('sHome');
+  toast({title:'Emergency curbed', msg:'Marked as resolved', color:'green', icon:'fa-circle-check'});
+  addMedTimeline(`${nowHm()} · Marked resolved by staff`);
+});
+
+$('#reportChildBtn').addEventListener('click', ()=>showStaffPage('sReportChild'));
+$('#broadcastChildBtn').addEventListener('click', ()=>{
+  activateChildAlert();
+  showStaffPage('sHome');
+  toast({title:'Child alert broadcast', msg:'Sent to all 1,247 passengers', color:'purple', icon:'fa-tower-broadcast'});
+});
+
+$('#sendAlertBtn')?.addEventListener('click', ()=>{
+  showStaffPage('sHome');
+  toast({title:'Alert sent', msg:'Delivered to AS-2841 in 3 languages', color:'green', icon:'fa-paper-plane'});
+  showPushBanner('Boarding gate changed', 'AS-2841 now boarding at B16');
+});
+
+/* ========= CHILDSAFE ========= */
+let childTimer=null, childStarted=null;
+function activateChildAlert(){
+  STATE.childAlert.active = true;
+  STATE.childAlert.startedAt = Date.now();
+  childStarted = Date.now();
+  $('#childPinned').style.display='flex';
+  $('#childEmpty').style.display='none';
+  // Dashboard updates
+  $('#csPill').className='cs-pill active';
+  $('#csPill').textContent='ACTIVE';
+  $('#csInfo').style.display='flex';
+  $('#csSight').textContent='0';
+  $('#csView').textContent='1247';
+  $('#csEta').textContent='03:42';
+  spawnIncidentMarker('child', 480, 310);
+  if(childTimer) clearInterval(childTimer);
+  childTimer = setInterval(updateChildElapsed, 1000);
+  // Push to passenger
+  showPushBanner('Missing child alert', 'Ayaan, 6 — last seen Duty Free B');
+}
+function updateChildElapsed(){
+  if(!childStarted) return;
+  const s = Math.floor((Date.now()-childStarted)/1000);
+  const hh = String(Math.floor(s/3600)).padStart(2,'0');
+  const mm = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const ss = String(s%60).padStart(2,'0');
+  $('#childElapsed').textContent = `${hh}:${mm}:${ss}`;
+}
+function deactivateChildAlert(){
+  STATE.childAlert.active = false;
+  $('#childPinned').style.display='none';
+  $('#childEmpty').style.display='block';
+  $('#csPill').className='cs-pill inactive'; $('#csPill').textContent='INACTIVE';
+  $('#csInfo').style.display='none';
+  if(childTimer){ clearInterval(childTimer); childTimer=null; }
+  removeIncidentMarkers('child');
+}
+$('#iFoundBtn').addEventListener('click', ()=>$('#childModal').classList.add('show'));
+$('#cancelChild').addEventListener('click', ()=>$('#childModal').classList.remove('show'));
+$('#confirmChild').addEventListener('click', ()=>{
+  $('#childModal').classList.remove('show');
+  STATE.childAlert.sightings++;
+  $('#csSight').textContent = STATE.childAlert.sightings;
+  toast({title:'Thank you', msg:'Staff has been notified of the sighting', color:'purple', icon:'fa-eye'});
+  setTimeout(()=>{
+    deactivateChildAlert();
+    toast({title:'Child has been found', msg:'Alert closed across all devices', color:'green', icon:'fa-shield-heart'});
+  }, 4500);
+});
+$('#callStaffBtn').addEventListener('click', ()=>toast({title:'Calling staff', msg:'+971 50 ••• 4421', icon:'fa-phone'}));
+
+/* ========= WAYFINDER REROUTE / RESTRICTED ========= */
+function triggerReroute(){
+  showPassengerPage('pWay');
+  $('#wfReroute').style.display='flex';
+  $('#wfNewEta').textContent = '9 min';
+  $('#wfEta').textContent = '9';
+  $('#wfDist').textContent='510m';
+  $('#wfVia').textContent='Concourse C';
+  $('#wfRoute').setAttribute('d','M50 200 L50 100 L260 100 L300 60');
+  $('#wfRouteOld').setAttribute('opacity','1');
+  toast({title:'Route updated', msg:'Heavy footfall near Lane B', color:'amber', icon:'fa-route'});
+  spawnIncidentMarker('congestion', 600, 555);
+}
+function triggerRestricted(){
+  showPassengerPage('pWay');
+  $('#wfRestricted').style.display='flex';
+  $('#restrictedZone').setAttribute('opacity','1');
+  $('#restrictedText').setAttribute('opacity','1');
+  showPushBanner('Restricted area', 'Please turn back immediately');
+  // After 6s if not acknowledged, dispatch
+  let ack=false;
+  $('#acknowledgeRestricted').onclick = ()=>{
+    ack=true;
+    $('#wfRestricted').style.display='none';
+    $('#restrictedZone').setAttribute('opacity','0');
+    $('#restrictedText').setAttribute('opacity','0');
+    toast({title:'Acknowledged', msg:'Please proceed to permitted route', color:'green', icon:'fa-circle-check'});
+  };
+  setTimeout(()=>{
+    if(!ack){
+      $('#breachTimeline').innerHTML = `<div>${nowHm()} · Warned</div><div>${nowHm()} · Persisted</div><div>${nowHm()} · Staff dispatched</div>` + $('#breachTimeline').innerHTML;
+      toast({title:'Staff dispatched', msg:'A staff member is on the way to assist', color:'amber', icon:'fa-user-shield'});
+      spawnIncidentMarker('security', 830, 460);
+    }
+  }, 6500);
+}
+
+/* ========= GATE CHANGE ========= */
+function triggerGateChange(){
+  showPushBanner('Boarding gate changed', 'AS-2841 now departs from Gate B16');
+  toast({title:'Gate change', msg:'AS-2841 → B16', icon:'fa-plane'});
+  spawnIncidentMarker('flight', 590, 200);
+}
+
+/* ========= EVACUATION ========= */
+let evacTimer=null, evacSecs=272;
+function triggerEvac(){
+  STATE.passenger.evacActive=true;
+  showPassengerPage('pSecure');
+  $('#secureInactive').style.display='none';
+  $('#secureActive').style.display='block';
+  evacSecs=272;
+  if(evacTimer) clearInterval(evacTimer);
+  evacTimer=setInterval(()=>{
+    evacSecs--;
+    if(evacSecs<0){ clearInterval(evacTimer); return; }
+    $('#evacCount').textContent = `${String(Math.floor(evacSecs/60)).padStart(2,'0')}:${String(evacSecs%60).padStart(2,'0')}`;
+  },1000);
+  // dashboard
+  $('#threatZones').innerHTML = `<div class="event-row"><div class="event-head"><span class="event-id">SZ-12</span><span class="event-type red">CRITICAL</span></div><div class="event-body">Terminal B · Unattended item</div><div class="event-meta"><span>Phase 1 evac</span></div><div class="bar"><div class="bar-fill red" style="width:42%"></div></div></div>`;
+  spawnIncidentMarker('security', 600, 350);
+  toast({title:'EVACUATION INITIATED', msg:'Terminal B · follow exit arrows', color:'red', icon:'fa-triangle-exclamation', duration:7000});
+  showPushBanner('EVACUATE', 'Proceed calmly to nearest exit');
+}
+$('#reachedSafeBtn').addEventListener('click', ()=>{
+  STATE.passenger.evacActive=false;
+  $('#secureActive').style.display='none';
+  $('#secureInactive').style.display='block';
+  if(evacTimer){clearInterval(evacTimer);evacTimer=null;}
+  toast({title:'Marked safe', msg:'You\'re registered at the safe zone', color:'green', icon:'fa-shield-heart'});
+});
+
+/* ========= PUSH BANNER ========= */
+let pushTimer=null;
+function showPushBanner(title,msg){
+  $('#pushTitle').textContent=title;
+  $('#pushMsg').textContent=msg;
+  $('#pushTime').textContent='just now';
+  $('#pushBanner').classList.add('show');
+  if(pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(()=>$('#pushBanner').classList.remove('show'), 4500);
+}
+$('#pushBanner').addEventListener('click', ()=>$('#pushBanner').classList.remove('show'));
+
+/* ========= DASHBOARD: STAFF LIST ========= */
+function renderStaffList(){
+  const c = $('#staffList'); c.innerHTML='';
+  STAFF.forEach(s=>{
+    const row = document.createElement('div');
+    row.className='staff-row';
+    if(STATE.selectedStaff===s.id) row.classList.add('selected');
+    const initials = s.name.split(' ').map(x=>x[0]).slice(0,2).join('');
+    const pulse = s.status==='available'?'green':s.status==='occupied'?'amber':'grey';
+    row.innerHTML = `<div class="staff-avatar ${s.role}">${initials}</div><div class="staff-info"><div class="n">${s.name}</div><div class="m">${s.id} · ${s.zone}</div></div><span class="staff-pulse ${pulse}"></span>`;
+    row.addEventListener('click', ()=>{
+      STATE.selectedStaff = STATE.selectedStaff===s.id?null:s.id;
+      renderStaffList();
+      drawStaffRoute();
+    });
+    c.appendChild(row);
+  });
+}
+
+/* ========= DASHBOARD: MAP LAYERS ========= */
+function renderPassengers(){
+  const layer = $('#paxLayer'); layer.innerHTML='';
+  PASSENGERS_DOTS.forEach(p=>{
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',3);
+    c.setAttribute('fill','rgba(0,102,255,0.4)'); c.setAttribute('stroke','rgba(0,102,255,0.8)'); c.setAttribute('stroke-width','0.5');
+    layer.appendChild(c);
+  });
+}
+function movePassengers(){
+  PASSENGERS_DOTS.forEach(p=>{
+    p.x += p.vx; p.y += p.vy;
+    if(p.x<70||p.x>1130) p.vx*=-1;
+    if(p.y<210||p.y>570) p.vy*=-1;
+    if(Math.random()<0.02){ p.vx=(Math.random()-0.5)*0.5; p.vy=(Math.random()-0.5)*0.5; }
+  });
+  renderPassengers();
+}
+function renderStaffMarkers(){
+  const layer = $('#staffLayer'); layer.innerHTML='';
+  STAFF.forEach(s=>{
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('transform',`translate(${s.x},${s.y})`);
+    g.style.cursor='pointer';
+    const color = s.role==='medical'?'#FF2D55':s.role==='security'?'#FF7A00':'#0066FF';
+    const ring = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    ring.setAttribute('r',12); ring.setAttribute('fill','rgba(0,102,255,0.05)'); ring.setAttribute('stroke',color); ring.setAttribute('stroke-width','1.5');
+    const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('r',5); dot.setAttribute('fill',color);
+    const icon = document.createElementNS('http://www.w3.org/2000/svg','text');
+    icon.setAttribute('y',-16); icon.setAttribute('text-anchor','middle'); icon.setAttribute('fill',color);
+    icon.setAttribute('font-family','JetBrains Mono'); icon.setAttribute('font-size','9'); icon.setAttribute('font-weight','700');
+    icon.textContent = s.id;
+    g.appendChild(ring); g.appendChild(dot); g.appendChild(icon);
+    g.addEventListener('mouseenter', e=>showTooltip(e, s.name, `${s.role.toUpperCase()} · ${s.task}`));
+    g.addEventListener('mouseleave', hideTooltip);
+    g.addEventListener('click', ()=>{ STATE.selectedStaff=s.id; renderStaffList(); drawStaffRoute(); });
+    layer.appendChild(g);
+  });
+}
+let incidents = [
+  {type:'medical', x:660, y:230, label:'SOS · Lounge B', meta:'Dr. Priya · ETA 02:34'},
+  {type:'congestion', x:600, y:555, label:'Lane B congestion', meta:'+340 pax / 12 min'},
+];
+function renderIncidents(){
+  const layer = $('#incidentLayer'); layer.innerHTML='';
+  incidents.forEach((i,idx)=>{
+    const color = i.type==='medical'?'#FF2D55':i.type==='security'?'#FF7A00':i.type==='congestion'?'#FFB300':i.type==='child'?'#A855F7':'#0066FF';
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('transform',`translate(${i.x},${i.y})`);
+    g.style.cursor='pointer';
+    g.innerHTML = `
+      <circle r="18" fill="${color}" opacity="0.15"><animate attributeName="r" values="18;30;18" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.4;0;0.4" dur="2s" repeatCount="indefinite"/></circle>
+      <circle r="10" fill="${color}" opacity="0.3"/>
+      <circle r="6" fill="${color}"/>
+    `;
+    g.addEventListener('mouseenter', e=>showTooltip(e, i.label, i.meta));
+    g.addEventListener('mouseleave', hideTooltip);
+    g.addEventListener('click', ()=>toast({title:i.label, msg:i.meta, color: i.type==='medical'?'red':i.type==='congestion'?'amber':i.type==='child'?'purple':''}));
+    layer.appendChild(g);
+  });
+}
+function spawnIncidentMarker(type,x,y){
+  const labels = {medical:'New SOS', security:'Security event', congestion:'Congestion zone', flight:'Flight alert', child:'ChildSafe alert'};
+  incidents.push({type, x, y, label:labels[type]||type, meta:nowHm()});
+  renderIncidents();
+}
+function removeIncidentMarkers(type){ incidents = incidents.filter(i=>i.type!==type); renderIncidents(); }
+
+/* Map tooltip */
+const tooltip = $('#mapTooltip'), mapEl = $('#floorMap').parentElement;
+function showTooltip(e,t,s){
+  tooltip.innerHTML = `<div class="t">${t}</div><div class="s">${s}</div>`;
+  tooltip.classList.add('show');
+  const rect = mapEl.getBoundingClientRect();
+  tooltip.style.left = (e.clientX-rect.left+12)+'px';
+  tooltip.style.top = (e.clientY-rect.top+12)+'px';
+}
+function hideTooltip(){ tooltip.classList.remove('show'); }
+mapEl.addEventListener('mousemove', e=>{
+  if(!tooltip.classList.contains('show')) return;
+  const rect = mapEl.getBoundingClientRect();
+  tooltip.style.left = (e.clientX-rect.left+12)+'px';
+  tooltip.style.top = (e.clientY-rect.top+12)+'px';
+});
+
+function drawStaffRoute(){
+  const layer = $('#routeLayer'); layer.innerHTML='';
+  if(!STATE.selectedStaff) return;
+  const s = STAFF.find(x=>x.id===STATE.selectedStaff);
+  if(!s) return;
+  // pick first incident as target
+  const tgt = incidents[0]||{x:600,y:300};
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  const mx = (s.x+tgt.x)/2, my = Math.min(s.y,tgt.y)-40;
+  path.setAttribute('d', `M${s.x} ${s.y} Q ${mx} ${my} ${tgt.x} ${tgt.y}`);
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke','#3D8BFF');
+  path.setAttribute('stroke-width','2');
+  path.setAttribute('stroke-dasharray','6,4');
+  path.style.filter = 'drop-shadow(0 0 6px rgba(0,102,255,0.6))';
+  const anim = document.createElementNS('http://www.w3.org/2000/svg','animate');
+  anim.setAttribute('attributeName','stroke-dashoffset'); anim.setAttribute('from',0); anim.setAttribute('to',-20); anim.setAttribute('dur','0.8s'); anim.setAttribute('repeatCount','indefinite');
+  path.appendChild(anim);
+  layer.appendChild(path);
+}
+
+/* ========= TABS ========= */
+$$('.tab-nav button').forEach(b=>b.addEventListener('click',()=>{
+  $$('.tab-nav button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  $$('.tab-pane').forEach(x=>x.classList.remove('active'));
+  $('#tab-'+b.dataset.tab).classList.add('active');
+}));
+
+/* ========= MAP CONTROLS ========= */
+$('#ctrlPax').addEventListener('click',()=>{
+  $('#ctrlPax').classList.toggle('on');
+  $('#paxLayer').style.display = $('#ctrlPax').classList.contains('on')?'block':'none';
+});
+$('#ctrlHeat').addEventListener('click',()=>{
+  $('#ctrlHeat').classList.toggle('on');
+  $('#heatLayer').style.display = $('#ctrlHeat').classList.contains('on')?'block':'none';
+});
+$('#ctrlRestrict').addEventListener('click',()=>{
+  const on = $('#ctrlRestrict').classList.toggle('on');
+  $('#restrictedRect').setAttribute('opacity', on?'1':'0');
+  toast({title: on?'Zone flagged':'Zone lifted', msg: on?'Restricted overlay broadcast to all apps':'Zone now accessible', color: on?'red':'green', icon: on?'fa-ban':'fa-circle-check'});
+});
+
+/* ========= BROADCAST ========= */
+$('#broadcastSendBtn').addEventListener('click',()=>{
+  const m = $('#broadcastInput').value.trim()||'System notice';
+  const t = $('#broadcastTarget').value;
+  toast({title:'Broadcast sent', msg:`${t} · "${m.slice(0,40)}"`, icon:'fa-paper-plane'});
+  showPushBanner('AeroSync Broadcast', m);
+  $('#broadcastInput').value='';
+  bumpCounter('cUnread', 1);
+});
+$('#globalBroadcastBtn').addEventListener('click',()=>{
+  $('#broadcastInput').focus();
+});
+
+/* ========= MED EVENTS / TIMELINE ========= */
+function addMedEvent(e){
+  const c = $('#medEvents');
+  const el = document.createElement('div');
+  el.className='event-row';
+  el.innerHTML = `<div class="event-head"><span class="event-id">${e.id}</span><span class="event-type red">SOS</span></div><div class="event-body">${e.landmark}</div><div class="event-meta"><span>Resp: ${e.responder}</span><span>ETA ${e.eta}</span></div>`;
+  c.prepend(el);
+}
+function addMedTimeline(line){
+  const t = $('#medTimeline');
+  const d = document.createElement('div'); d.textContent=line; t.prepend(d);
+}
+// initial timeline / events
+addMedEvent({id:'SOS-204', landmark:'Lounge B · Sofa cluster', responder:'Dr. James K.', eta:'01:12', status:'in-progress'});
+addMedTimeline('14:08 · SOS-204 triggered');
+addMedTimeline('14:08 · Dr. James K. dispatched');
+addMedTimeline('14:11 · Patient stabilized');
+
+/* SmartAlert events */
+(function(){
+  const c=$('#smartEvents');
+  [
+    {id:'SA-118', type:'GATE', body:'AS-2841 · Gate B14 → B16', meta:'1,247 reached · 6 langs'},
+    {id:'SA-117', type:'INFO', body:'Lounge B · dinner service', meta:'820 reached · 3 langs'},
+    {id:'SA-116', type:'WARN', body:'Lane B congestion notice', meta:'1,247 reached · 6 langs'},
+  ].forEach(e=>{
+    const el=document.createElement('div'); el.className='event-row';
+    const cls = e.type==='WARN'?'amber':e.type==='GATE'?'blue':'blue';
+    el.innerHTML = `<div class="event-head"><span class="event-id">${e.id}</span><span class="event-type ${cls}">${e.type}</span></div><div class="event-body">${e.body}</div><div class="event-meta"><span>${e.meta}</span></div>`;
+    c.appendChild(el);
+  });
+})();
+
+/* ========= COUNTERS / TIMERS ========= */
+function bumpCounter(id,delta){
+  const el=$('#'+id); const n=parseInt(el.textContent.replace(/,/g,''))||0;
+  const v=Math.max(0,n+delta);
+  el.textContent = v.toLocaleString();
+  el.style.transform='scale(1.2)';
+  setTimeout(()=>el.style.transform='',200);
+}
+// SOS countdown
+setInterval(()=>{
+  if(STATE.sos.active){
+    STATE.sos.eta = Math.max(0, STATE.sos.eta-1);
+    const m=Math.floor(STATE.sos.eta/60), s=STATE.sos.eta%60;
+    if($('#sosEta')) $('#sosEta').textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    if($('#navEta')) $('#navEta').textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    STATE.sos.distance = Math.max(0, STATE.sos.distance-3);
+    if($('#sosDistance')) $('#sosDistance').textContent = STATE.sos.distance+'m';
+    if($('#navDist')) $('#navDist').textContent = STATE.sos.distance+'m';
+  }
+},1000);
+
+// Pax counter drift
+setInterval(()=>{
+  const el=$('#cPax'); const n=parseInt(el.textContent.replace(/,/g,''))||1247;
+  const drift = Math.floor((Math.random()-0.5)*8);
+  el.textContent = (n+drift).toLocaleString();
+}, 3500);
+
+// Move passengers
+setInterval(movePassengers, 600);
+
+// Random alert generator
+setInterval(()=>{
+  if(Math.random()<0.35 && STATE.passenger.linked){
+    const pool = [
+      {t:'Boarding update', m:'Now boarding rows 30+'},
+      {t:'Lounge update', m:'Lounge B · 12 min wait'},
+      {t:'Security update', m:'Lane A · 4 min wait'},
+      {t:'Weather', m:'DXB · clear · 32°C'},
+    ];
+    const p = pool[Math.floor(Math.random()*pool.length)];
+    showPushBanner(p.t, p.m);
+  }
+}, 25000);
+
+/* ========= UTILS ========= */
+function nowHm(){ const d=new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+
+/* ========= DEMO BUTTONS ========= */
+$$('[data-demo]').forEach(b=>b.addEventListener('click', ()=>{
+  const cmd = b.dataset.demo;
+  switch(cmd){
+    case 'trigger-sos': if(!STATE.passenger.linked){ toast({title:'Link your flight first', color:'amber', icon:'fa-info'}); return; }
+      showPassengerPage('pSOS'); $('#sosBtn').click(); break;
+    case 'trigger-reroute': if(!STATE.passenger.linked){ toast({title:'Link your flight first', color:'amber', icon:'fa-info'}); return; }
+      triggerReroute(); break;
+    case 'trigger-restricted': if(!STATE.passenger.linked){ toast({title:'Link your flight first', color:'amber', icon:'fa-info'}); return; }
+      triggerRestricted(); break;
+    case 'trigger-child': activateChildAlert(); if(STATE.passenger.linked) showPassengerPage('pChild'); break;
+    case 'trigger-gate': triggerGateChange(); break;
+    case 'trigger-evac': if(!STATE.passenger.linked){ toast({title:'Link your flight first', color:'amber', icon:'fa-info'}); return; }
+      triggerEvac(); break;
+    case 'reset-passenger':
+      STATE.passenger = { linked:false, page:'pHome', sosStage:'initial', restrictedAck:false, evacActive:false, childActive:false };
+      $$('#pContent .page').forEach(p=>p.classList.remove('active'));
+      $('#pOnboard').style.display='flex';
+      $('#wfReroute').style.display='none'; $('#wfRestricted').style.display='none';
+      $('#restrictedZone').setAttribute('opacity','0'); $('#restrictedText').setAttribute('opacity','0');
+      $('#wfRouteOld').setAttribute('opacity','0');
+      $('#secureActive').style.display='none'; $('#secureInactive').style.display='block';
+      showSos('initial');
+      toast({title:'Passenger reset', icon:'fa-rotate-left'});
+      break;
+    case 'staff-as-medical': resetStaff(); loginStaff('medical','Dr. Priya M.','MED-204'); break;
+    case 'staff-as-security': resetStaff(); loginStaff('security','Officer Khan','SEC-118'); break;
+    case 'staff-as-ops': resetStaff(); loginStaff('ops','M. Al-Rashid','OPS-007'); break;
+    case 'incoming-sos': if(!STATE.staff.loggedIn){ resetStaff(); loginStaff('medical','Dr. Priya M.','MED-204'); }
+      showStaffPage('sIncoming');
+      toast({title:'Incoming SOS', msg:'Lounge B · 142m away', color:'red', icon:'fa-bell'}); break;
+    case 'incoming-breach': if(!STATE.staff.loggedIn){ resetStaff(); loginStaff('security','Officer Khan','SEC-118'); }
+      showStaffPage('sIncoming');
+      $('#sosLandmark').textContent='Restricted corridor C-7';
+      toast({title:'Restricted breach', msg:'Passenger persisted past warning', color:'amber', icon:'fa-ban'}); break;
+    case 'incoming-sighting': if(!STATE.staff.loggedIn){ resetStaff(); loginStaff('medical','Dr. Priya M.','MED-204'); }
+      toast({title:'Child sighting reported', msg:'Reporter near Gate A12 · "child near vending machine"', color:'purple', icon:'fa-eye'});
+      STATE.childAlert.sightings++; if($('#csSight')) $('#csSight').textContent=STATE.childAlert.sightings;
+      break;
+    case 'reset-staff': resetStaff(); break;
+  }
+}));
+function resetStaff(){
+  STATE.staff = { loggedIn:false, role:'medical', page:'sHome' };
+  $('#sLogin').classList.remove('hidden');
+  $('#staffNav').style.display='none';
+  $$('#sContent .page').forEach(p=>p.classList.remove('active'));
+}
+
+/* ========= INIT ========= */
+renderStaffList();
+renderPassengers();
+renderStaffMarkers();
+renderIncidents();
+renderSmartAlerts('EN');
+showSos('initial');
+
+// boarding time tick
+let boardingMin = 12;
+setInterval(()=>{
+  // randomly drift delay
+  if(Math.random()<0.2){ boardingMin = Math.max(0, boardingMin + (Math.random()<0.5?1:-1)); }
+  if($('#delayMin')) $('#delayMin').textContent = boardingMin;
+}, 6000);
+
+// Welcome toast
+setTimeout(()=>{
+  toast({title:'AeroSync online', msg:'Demo mode active · try the demo panel', color:'green', icon:'fa-tower-broadcast'});
+}, 800);
+</script>
+</body>
+</html>
